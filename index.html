@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fiches d'enquête terrain</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Concept : une page d'accueil sobre, une colonne centrale. Code société en haut, trois fiches dessous.
+   Motif : bandeau de strates (couches géologiques) en haut de page. */
+:root{
+  --bg:#f3f6fa;
+  --surface:#ffffff;
+  --ink:#14202e;
+  --muted:#55667a;
+  --line:#d3dde8;
+  --accent:#1f4e78;
+  --accent-ink:#ffffff;
+  --accent-soft:#ddebf7;
+  --warn:#9a5b0f;
+  --s1:#1f4e78; --s2:#4a7fb0; --s3:#9dc3e6; --s4:#e8c766; --s5:#b38b2e;
+  --font-display:'Space Grotesk',system-ui,sans-serif;
+  --font-body:'Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1822; --surface:#162230; --ink:#e6edf5; --muted:#9fb1c6; --line:#27394d;
+    --accent:#7fb2e0; --accent-ink:#0a1b2b; --accent-soft:#1c3249; --warn:#e0a550;
+    --s1:#7fb2e0; --s2:#4a7fb0; --s3:#2b4f73; --s4:#c9a35e; --s5:#8a6a3a;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1822; --surface:#162230; --ink:#e6edf5; --muted:#9fb1c6; --line:#27394d;
+  --accent:#7fb2e0; --accent-ink:#0a1b2b; --accent-soft:#1c3249; --warn:#e0a550;
+  --s1:#7fb2e0; --s2:#4a7fb0; --s3:#2b4f73; --s4:#c9a35e; --s5:#8a6a3a;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:16px;line-height:1.55;margin:0;
+  padding-block:0 56px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.strata{display:flex;height:10px;margin-inline:calc(-1 * max(16px,env(safe-area-inset-left,0px))) calc(-1 * max(16px,env(safe-area-inset-right,0px)))}
+.strata i{display:block;height:100%}
+.strata i:nth-child(1){flex:5;background:var(--s1)}
+.strata i:nth-child(2){flex:3;background:var(--s2)}
+.strata i:nth-child(3){flex:4;background:var(--s3)}
+.strata i:nth-child(4){flex:2;background:var(--s4)}
+.strata i:nth-child(5){flex:3;background:var(--s5)}
+.wrap{max-width:960px;margin:0 auto}
+header{padding-block:48px 32px}
+.kicker{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);font-weight:600;margin:0 0 14px}
+h1{font-family:var(--font-display);font-weight:700;font-size:clamp(30px,5vw,44px);line-height:1.1;margin:0 0 14px;letter-spacing:-.01em;text-wrap:balance}
+header p.lead{max-width:60ch;color:var(--muted);margin:0;font-size:17px}
+.code{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px;display:grid;gap:12px}
+.code h2{font-family:var(--font-display);font-size:18px;margin:0}
+.code p{margin:0;color:var(--muted);font-size:15px;max-width:62ch}
+.field{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+.field>div{flex:1 1 260px;min-width:0}
+input{width:100%;font:inherit;font-size:18px;letter-spacing:.04em;padding:12px 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+input:focus-visible{outline:3px solid var(--accent-soft);border-color:var(--accent)}
+.msg{font-size:14px;min-height:1.4em;margin-top:6px;color:var(--muted)}
+.msg.err{color:var(--warn)}
+.msg.ok{color:var(--accent)}
+.state{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:600;padding:12px 0;color:var(--muted)}
+.state b{width:10px;height:10px;border-radius:50%;background:var(--line);display:inline-block}
+.state.on{color:var(--accent)}
+.state.on b{background:var(--accent)}
+h2.sec{font-family:var(--font-display);font-size:14px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:40px 0 16px;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:24px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card .tag{font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600}
+.card h3{font-family:var(--font-display);font-size:22px;line-height:1.2;margin:0;text-wrap:balance}
+.card p{margin:0;color:var(--muted);font-size:15px;flex:1}
+.card .meta{font-size:13px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;margin-top:6px}
+.btn{display:inline-flex;justify-content:center;align-items:center;gap:8px;padding:12px 18px;border-radius:8px;font:inherit;font-weight:600;text-decoration:none;background:var(--accent);color:var(--accent-ink);border:0;cursor:pointer;margin-top:4px}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible{outline:3px solid var(--accent-soft);outline-offset:2px}
+.btn[aria-disabled="true"]{background:var(--line);color:var(--muted);cursor:not-allowed;filter:none}
+.help{margin-top:40px;font-size:14px;color:var(--muted);max-width:70ch}
+@media (prefers-reduced-motion:no-preference){.btn,input{transition:background .15s,border-color .15s,filter .15s}}
+</style>
+
+</head>
+<body>
+<div class="strata" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+<div class="wrap">
+<header>
+  <p class="kicker">Suivi mensuel des sites miniers</p>
+  <h1>Fiches d'enquête terrain</h1>
+  <p class="lead">Saisissez le code de votre société, puis choisissez la fiche à remplir. Le code est reporté automatiquement dans la fiche et permet à votre société de retrouver ses données.</p>
+</header>
+
+<section class="code" aria-labelledby="t-code">
+  <h2 id="t-code">Code de la société</h2>
+  <p>Ce code vous a été remis par le responsable de votre société. Saisissez-le une seule fois, il sert pour les trois fiches.</p>
+  <div class="field">
+    <div>
+      <label for="code" class="kicker" style="display:block;margin-bottom:6px">Votre code</label>
+      <input id="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="Exemple : AB12CD34">
+      <div id="msg" class="msg" role="status" aria-live="polite"></div>
+    </div>
+    <div class="state" id="state" style="flex:0 1 auto"><b></b><span>Code non saisi</span></div>
+  </div>
+</section>
+
+<h2 class="sec">Choisir une fiche</h2>
+<div class="cards" id="cards"></div>
+
+<p class="help" style="margin-bottom:8px">Chaque fiche s'ouvre dans un nouvel onglet. Remplissez-la de la première à la dernière page, puis envoyez-la. Si le code n'apparaît pas en haut de la fiche, revenez ici et vérifiez-le.</p>
+<p class="help">Vous êtes gestionnaire d'une société ? <a href="gestionnaire.html" style="color:var(--accent);font-weight:600">Accéder à l'espace gestionnaire</a>.</p>
+</div>
+
+<script src="config.js"></script>
+<script>
+/* Les 3 fiches. Les liens et identifiants viennent de config.js (bloc FORMS). */
+var CF=(window.CONFIG&&window.CONFIG.FORMS)||{};
+var FORMS=[
+  {key:"pm",tag:"Fiche 1",title:"Petite mine et semi-mécanisé",desc:"Exploitation artisanale et semi-mécanisée : extraction, matériel, personnel, HSE, environnement, communauté.",meta:"Sections A à K"},
+  {key:"ex",tag:"Fiche 2",title:"Exploitation",desc:"Permis d'exploitation et carrières : extraction, géologie, explosifs, résidus, remise en état.",meta:"Sections A à P"},
+  {key:"re",tag:"Fiche 3",title:"Recherche",desc:"Autorisation de prospection et permis de recherche : travaux, sondages, géologie, échantillons.",meta:"Sections A à L"}
+].map(function(f){var c=CF[f.key]||{};f.url=c.url||"";f.uid=c.uid||"";return f});
+var codeEl=document.getElementById('code'),msg=document.getElementById('msg'),state=document.getElementById('state'),cards=document.getElementById('cards');
+var VALID=/^[A-Za-z0-9_-]{4,24}$/;
+try{var saved=sessionStorage.getItem('code_societe');if(saved)codeEl.value=saved}catch(e){}
+
+function esc(s){return s.replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+cards.innerHTML=FORMS.map(function(f,i){
+  return '<article class="card"><span class="tag">'+esc(f.tag)+'</span><h3>'+esc(f.title)+'</h3><p>'+esc(f.desc)+'</p>'
+   +'<div class="meta">'+esc(f.meta)+'</div>'
+   +'<a class="btn" id="b'+i+'" href="#" target="_blank" rel="noopener" aria-disabled="true">Ouvrir la fiche</a></article>';
+}).join('');
+
+function link(f,code){
+  if(!f.url) return '';                          // lien pas encore renseigné dans config.js
+  if(!f.uid) return f.url;                       // identifiant du projet pas encore renseigné : lien simple, sans code
+  return f.url+'?d[/'+f.uid+'/code_societe]='+encodeURIComponent(code);
+}
+function refresh(){
+  var v=codeEl.value.trim(),ok=VALID.test(v);
+  try{sessionStorage.setItem('code_societe',v)}catch(e){}
+  if(!v){msg.textContent='';msg.className='msg'}
+  else if(!ok){msg.textContent='Entre 4 et 24 caractères : lettres, chiffres, tiret.';msg.className='msg err'}
+  else{msg.textContent='Code enregistré pour cette session.';msg.className='msg ok'}
+  state.className='state'+(ok?' on':'');state.lastChild.textContent=ok?'Prêt : choisissez une fiche':'Code non saisi';
+  FORMS.forEach(function(f,i){
+    var b=document.getElementById('b'+i);
+    if(ok&&link(f,v)){b.href=link(f,v);b.setAttribute('aria-disabled','false')}
+    else{b.href='#';b.setAttribute('aria-disabled','true')}
+  });
+}
+cards.addEventListener('click',function(e){
+  var b=e.target.closest('.btn');
+  if(b&&b.getAttribute('aria-disabled')==='true'){e.preventDefault();msg.textContent='Saisissez d’abord votre code.';msg.className='msg err';codeEl.focus()}
+});
+codeEl.addEventListener('input',refresh);
+refresh();
+</script>
+
+</body>
+</html>
