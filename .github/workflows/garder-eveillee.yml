@@ -1,0 +1,26 @@
+# Robot anti-pause : appelle la fonction ping() de la base chaque jour,
+# pour que le projet Supabase gratuit ne soit pas mis en pause.
+# Secrets GitHub à créer (Settings > Secrets and variables > Actions) :
+#   SUPABASE_URL              ex. https://xxxxxxxxxxxx.supabase.co
+#   SUPABASE_PUBLISHABLE_KEY  la clé publique sb_publishable_...
+name: Garder la base eveillee
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Appeler ping()
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          curl --fail --silent --show-error --max-time 30 -X POST \
+            "$SUPABASE_URL/rest/v1/rpc/ping" \
+            -H "apikey: $SUPABASE_PUBLISHABLE_KEY" \
+            -H "Content-Type: application/json" \
+            -d '{}'
