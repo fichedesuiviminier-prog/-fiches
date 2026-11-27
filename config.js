@@ -6,4 +6,4 @@ window.CONFIG = {
     ex: { uid: "", url: "" },   // Exploitation
     re: { uid: "", url: "" }    // Recherche
   }
-};
+}; 
