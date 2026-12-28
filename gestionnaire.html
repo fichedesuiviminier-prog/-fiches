@@ -131,8 +131,8 @@ function typeName(u){return S[u]?S[u].title:'Type inconnu'}
 var adminOn=false;
 /* Active ou coupe l'habillage administrateur (couleurs, icône, menu). */
 function modeAdmin(on){adminOn=on;document.documentElement.classList.toggle('adm',on);document.title=(on?'Administration':'Espace gestionnaire')+' · Fiches d\'enquête';majIcone(on)}
-var SECTIONS=[['orph','À rattacher'],['all','Toutes les fiches'],['soc','Sociétés'],['cpt','Comptes'],['suivi','Suivi des envois'],['save','Sauvegardes']];
-function compte(k){return k==='orph'?ADM.fic.filter(function(r){return!r.societe_id}).length:k==='all'?ADM.fic.length:k==='soc'?ADM.soc.length:k==='cpt'?ADM.cpt.length:null}
+var SECTIONS=[['orph','À rattacher'],['all','Toutes les fiches'],['soc','Sociétés'],['cpt','Comptes'],['suivi','Suivi des envois'],['save','Sauvegardes'],['bin','Corbeille']];
+function compte(k){return k==='orph'?ADM.fic.filter(function(r){return!r.societe_id}).length:k==='all'?ADM.fic.length:k==='soc'?ADM.soc.length:k==='cpt'?ADM.cpt.length:k==='bin'?(ADM.corb||[]).length:null}
 function app(h){
  if(!adminOn){$('#app').innerHTML=h;return}
  $('#app').innerHTML='<div class="shell"><nav class="side" aria-label="Menu administrateur"><div class="brand">Administration</div><div class="who">'+esc(user&&user.email||'')+'</div>'
@@ -589,7 +589,10 @@ async function ficheView(id){
   $('#bd').innerHTML=body();if(secs[cur2].gps)gpsTab(f,st,data,$('#gpsbox'),flist);
   $('#tb').querySelectorAll('button').forEach(function(b){b.onclick=function(){cur2=+b.dataset.i;paint();var on=$('#tb .on');if(on&&on.scrollIntoView)on.scrollIntoView({inline:'nearest',block:'nearest'})}})}
  app(head+'<div class="stabs" id="tb" role="tablist" aria-label="Sections de la fiche"></div><div id="bd"></div>');paint();
- $('#bk').onclick=goBack;if(backFn&&$('#rm'))$('#rm').hidden=true;
+ $('#bk').onclick=goBack;
+ if(backFn&&$('#rm')){$('#rm').hidden=true;
+  if(isAdmin){$('#rm').parentNode.insertAdjacentHTML('afterend','<div class="fit"><button class="btn ghost" id="ac">Mettre à la corbeille</button></div><div class="fit"><button class="btn ghost" id="ae" style="color:var(--danger)">Supprimer définitivement</button></div>');
+   $('#ac').onclick=function(){actionFiche($('#rmc'),f,'corbeille')};$('#ae').onclick=function(){actionFiche($('#rmc'),f,'effacer')}}}
  stPanel(f);
  $('#ve').onchange=function(){showEmpty=this.checked;if(!secs[cur2].gps&&!secs[cur2].files)$('#bd').innerHTML=body()};
  $('#rm').onclick=function(){$('#rmc').innerHTML='<div class="card"><p>Supprimer cette fiche ? Elle sera cachée pendant 30 jours, puis effacée définitivement. Vous pouvez la restaurer depuis la corbeille.</p><div class="row"><div class="fit"><button class="btn sm" id="ok1" style="background:var(--danger)">Supprimer</button></div><div class="fit"><button class="btn ghost sm" id="no1">Annuler</button></div></div><div id="re" class="err"></div></div>';
@@ -791,6 +794,40 @@ api.adminRattacher=async function(uuid,sid){
  if(DEMO){var f=DB.fiches.find(function(r){return(r.uuid||('d'+r.id))===uuid});if(f)f.societe_id=sid;return}
  T(await sb.rpc('admin_rattacher',{p_fiche:uuid,p_societe:sid}))};
 
+/* ---------- Suppressions par l'administrateur ---------- */
+api.adminSoc=async function(id,a){
+ if(DEMO){var d=DB.soc.filter(function(x){return x.id===id})[0];
+  if(a==='effacer'){DB.fiches=DB.fiches.filter(function(r){return r.societe_id!==id});DB.soc=DB.soc.filter(function(x){return x!==d})}else d.supprimee_le=a==='corbeille'?new Date().toISOString():null;return}
+ T(a==='effacer'?await sb.rpc('admin_effacer_societe',{p_societe:id}):await sb.rpc('admin_societe_corbeille',{p_societe:id,p_restaurer:a==='restaurer'}))};
+api.adminFiche=async function(uuid,a){
+ if(DEMO){var f=DB.fiches.filter(function(r){return(r.uuid||('d'+r.id))===uuid})[0];
+  if(a==='effacer')DB.fiches=DB.fiches.filter(function(r){return r!==f});else f.supprimee_le=a==='corbeille'?new Date().toISOString():null;return}
+ T(a==='effacer'?await sb.rpc('admin_effacer_fiche',{p_fiche:uuid}):await sb.rpc('admin_fiche_corbeille',{p_fiche:uuid,p_restaurer:a==='restaurer'}))};
+api.adminCorbeille=async function(){
+ if(DEMO)return DB.fiches.filter(function(r){return r.supprimee_le});
+ return T(await sb.from('fiches').select('id,uuid,type_fiche,numero_fiche,site,societe_id,supprimee_le').not('supprimee_le','is',null).order('supprimee_le',{ascending:false}))};
+/* Demande de confirmation ; la suppression définitive exige de taper SUPPRIMER */
+function confirmer(box,texte,definitif,faire){
+ box.innerHTML='<div class="card" style="margin-top:12px"><p>'+texte+'</p>'+(definitif?'<label for="adt">Tapez SUPPRIMER pour confirmer</label><input id="adt" autocomplete="off">':'')
+  +'<div class="row" style="margin-top:12px"><div class="fit"><button class="btn sm" id="ado" style="background:var(--danger)">'+(definitif?'Supprimer définitivement':'Mettre à la corbeille')+'</button></div><div class="fit"><button class="btn ghost sm" id="adn">Annuler</button></div></div><div id="ade" class="err"></div></div>';
+ box.scrollIntoView({block:'nearest'});
+ $('#adn').onclick=function(){box.innerHTML=''};
+ $('#ado').onclick=async function(){
+  if(definitif&&$('#adt').value.trim().toUpperCase()!=='SUPPRIMER'){$('#ade').textContent='Tapez SUPPRIMER pour confirmer.';return}
+  this.disabled=true;try{await faire()}catch(x){this.disabled=false;$('#ade').textContent=errMsg(x)}}}
+function actionFiche(box,f,a){
+ var n='la fiche '+esc(f.numero_fiche?'N° '+f.numero_fiche:'sans numéro')+' ('+esc(typeName(f.type_fiche))+')';
+ async function faire(msg){await api.adminFiche(f.uuid||('d'+f.id),a);adminView(adminTab,msg)}
+ if(a==='restaurer')return faire('Fiche restaurée.').catch(function(x){box.innerHTML='<div class="card err">'+esc(errMsg(x))+'</div>'});
+ if(a==='corbeille')confirmer(box,'Mettre '+n+' à la corbeille ? Elle sera effacée après 30 jours. Les numéros des fiches suivantes avanceront.',false,function(){return faire('Fiche mise à la corbeille.')});
+ else confirmer(box,'Supprimer définitivement '+n+' avec ses photos et fichiers ? C\'est irréversible. Elle ne sera pas effacée dans Kobo.',true,function(){return faire('Fiche supprimée définitivement.')})}
+function actionSoc(box,so,a){
+ var n='la société « '+esc(so.nom)+' »';
+ async function faire(msg){await api.adminSoc(so.id,a);if(a!=='restaurer'){if(adminF.soc===so.id)adminF.soc='';if(adminF.suiviSoc===so.id)adminF.suiviSoc=''}adminView('soc',msg)}
+ if(a==='restaurer')return faire('Société restaurée.').catch(function(x){box.innerHTML='<div class="card err">'+esc(errMsg(x))+'</div>'});
+ if(a==='corbeille')confirmer(box,'Mettre '+n+' à la corbeille ? La société et ses fiches seront cachées, puis effacées après 30 jours. Son code n\'acceptera plus de fiches. Le compte de connexion n\'est pas touché.',false,function(){return faire('Société mise à la corbeille.')});
+ else confirmer(box,'Supprimer définitivement '+n+' et TOUTES ses fiches, avec leurs photos ? C\'est irréversible. Le compte de connexion n\'est pas touché.',true,function(){return faire('Société supprimée définitivement.')})}
+
 /* ---------- Statut de validation ---------- */
 var STAT={},ST_LABEL={recue:'Reçue',verifiee:'Vérifiée',a_corriger:'À corriger'};
 function stBadge(u){var x=STAT[u],k=x?x.statut:'recue';return'<span class="badge'+(k==='verifiee'?' sv':k==='a_corriger'?' sc':'')+'">'+ST_LABEL[k]+'</span>'}
@@ -891,14 +928,15 @@ async function suiviView(){
 async function adminView(tab,msg){
  if(tab)adminTab=tab;backFn=function(){adminView()};
  app('<p class="muted" style="padding:40px 0">Chargement de l\'espace administrateur…</p>');
- try{ADM.soc=await api.adminSocietes();ADM.cpt=await api.adminComptes();ADM.fic=await api.adminFiches();await api.statuts();await api.doublons()}
+ try{ADM.soc=await api.adminSocietes();ADM.cpt=await api.adminComptes();ADM.fic=await api.adminFiches();ADM.corb=await api.adminCorbeille();
+  var cachees={};ADM.soc.forEach(function(s){if(s.supprimee_le)cachees[s.id]=1});ADM.fic=ADM.fic.filter(function(r){return!cachees[r.societe_id]});await api.statuts();await api.doublons()}
  catch(x){app('<div class="card err">'+esc(errMsg(x))+'</div><button class="btn ghost" id="bk">Retour</button>');$('#bk').onclick=backHome;return}
  var names={};ADM.soc.forEach(function(s){names[s.id]=s.nom});
  var orph=ADM.fic.filter(function(r){return!r.societe_id});
  var titre=(SECTIONS.filter(function(t){return t[0]===adminTab})[0]||SECTIONS[0])[1];
  var h='<h1 class="big" style="margin-top:0">'+titre+'</h1>'
   +(msg?'<div class="card ok" role="status">'+esc(msg)+'</div>':'')
-  +'<div class="tiles">'+[['orph','fiche(s) à rattacher'],['all','fiche(s) au total'],['soc','société(s)'],['cpt','compte(s)']].map(function(t){return'<button data-tile="'+t[0]+'"><strong>'+compte(t[0])+'</strong>'+t[1]+'</button>'}).join('')+'</div>';
+  +'<div class="tiles">'+[['orph','fiche(s) à rattacher'],['all','fiche(s) au total'],['soc','société(s)'],['cpt','compte(s)']].map(function(t){return'<button data-tile="'+t[0]+'"><strong>'+compte(t[0])+'</strong>'+t[1]+'</button>'}).join('')+'</div><div id="adc"></div>';
  var socOpts=function(sel,all){return(all?'<option value="">'+all+'</option>':'<option value="">Choisir une société…</option>')+ADM.soc.filter(function(s){return!s.supprimee_le}).map(function(s){return'<option value="'+esc(s.id)+'"'+(sel===s.id?' selected':'')+'>'+esc(s.nom)+'</option>'}).join('')};
  var body='';
  if(adminTab==='orph'){
@@ -909,7 +947,7 @@ async function adminView(tab,msg){
    :'<p class="muted">Aucune fiche à rattacher.</p>')+'<div id="amc"></div><div id="am2" class="err"></div></div>'}
  else if(adminTab==='soc'){
   body='<div class="card"><h2>Sociétés</h2><div class="scroll"><table><thead><tr><th>Société</th><th>Code</th><th>Compte (e-mail)</th><th>Fiches</th><th>Créée le</th><th></th></tr></thead><tbody>'
-   +(ADM.soc.length?ADM.soc.map(function(s){return'<tr><td>'+esc(s.nom)+(s.supprimee_le?' <span class="badge">corbeille</span>':'')+'</td><td><span class="code" style="font-size:14px">'+esc(s.code)+'</span></td><td>'+esc(s.email||'—')+'</td><td>'+esc(s.nb_fiches)+'</td><td class="nowrap">'+esc(fdate(s.cree_le))+'</td><td><button class="btn ghost sm" data-v="'+esc(s.id)+'">Voir les fiches</button></td></tr>'}).join(''):'<tr><td colspan="6" class="muted">Aucune société.</td></tr>')
+   +(ADM.soc.length?ADM.soc.map(function(s){return'<tr><td>'+esc(s.nom)+(s.supprimee_le?' <span class="badge">corbeille</span>':'')+'</td><td><span class="code" style="font-size:14px">'+esc(s.code)+'</span></td><td>'+esc(s.email||'—')+'</td><td>'+esc(s.nb_fiches)+'</td><td class="nowrap">'+esc(fdate(s.cree_le))+'</td><td><div style="display:flex;flex-wrap:wrap;gap:6px">'+(s.supprimee_le?'<button class="btn ghost sm" data-sa="restaurer" data-si="'+esc(s.id)+'">Restaurer</button>':'<button class="btn ghost sm" data-v="'+esc(s.id)+'">Voir les fiches</button><button class="btn ghost sm" data-sa="corbeille" data-si="'+esc(s.id)+'">Corbeille</button>')+'<button class="btn ghost sm" style="color:var(--danger)" data-sa="effacer" data-si="'+esc(s.id)+'">Supprimer</button></div></td></tr>'}).join(''):'<tr><td colspan="6" class="muted">Aucune société.</td></tr>')
    +'</tbody></table></div></div>'}
  else if(adminTab==='cpt'){
   body='<div class="card"><h2>Comptes</h2><p class="muted">Un compte mis à la corbeille est caché pendant 30 jours, avec ses sociétés et leurs fiches, puis effacé définitivement. Vous pouvez le restaurer, ou l\'effacer tout de suite depuis la corbeille.</p>'
@@ -919,6 +957,11 @@ async function adminView(tab,msg){
  else if(adminTab==='save'){
   body='<div class="card"><h2>Sauvegarde complète d\'une société</h2><p class="muted">Un fichier ZIP avec toutes les réponses, la liste, les photos et les fichiers joints.</p><label for="bks">Société</label><select id="bks">'+socOpts('')+'</select>'
    +'<label class="chk"><input type="checkbox" id="bkx" checked> Inclure un fichier Excel par fiche (plus long)</label><div style="margin-top:12px"><button class="btn sm" id="bk2">⬇ Télécharger la sauvegarde complète</button></div><div id="bkm" style="margin-top:10px"></div></div>'}
+ else if(adminTab==='bin'){
+  body='<div class="card"><h2>Fiches dans la corbeille</h2><p class="muted">Effacées automatiquement après 30 jours. Les sociétés à la corbeille sont dans la rubrique « Sociétés ».</p>'
+   +(ADM.corb.length?'<div class="scroll"><table><thead><tr><th>Supprimée le</th><th>Société</th><th>Type</th><th>Site</th><th>Reste</th><th></th></tr></thead><tbody>'
+   +ADM.corb.map(function(r){return'<tr><td class="nowrap">'+esc(fdate(r.supprimee_le))+'</td><td>'+esc(names[r.societe_id]||'—')+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+daysLeft(r.supprimee_le)+' jour(s)</td><td><div style="display:flex;gap:6px"><button class="btn ghost sm" data-fa="restaurer" data-fi="'+r.id+'">Restaurer</button><button class="btn ghost sm" style="color:var(--danger)" data-fa="effacer" data-fi="'+r.id+'">Supprimer</button></div></td></tr>'}).join('')+'</tbody></table></div>'
+   :'<p class="muted">Aucune fiche dans la corbeille.</p>')+'</div>'}
  else if(adminTab==='suivi'){
   var sel=adminF.suiviSoc||(ADM.soc[0]&&ADM.soc[0].id)||'';
   body='<div class="card"><h2>Suivi des envois</h2><label for="ss">Société</label><select id="ss">'+socOpts(sel,'').replace('<option value="">Choisir une société…</option>','')+'</select><div id="sb" style="margin-top:12px"></div></div>'}
@@ -930,7 +973,7 @@ async function adminView(tab,msg){
    +'<div><label for="ft">Type de fiche</label><select id="ft">'+opts+'</select></div><div><label for="fx">Site ou numéro</label><input id="fx" value="'+esc(adminF.text)+'" placeholder="Rechercher"></div>'+filtresPeriode(adminF,'afm','amo')
    +'<div><label for="afs">Statut</label><select id="afs"><option value="">Tous</option>'+Object.keys(ST_LABEL).map(function(k){return'<option value="'+k+'"'+(adminF.stat===k?' selected':'')+'>'+ST_LABEL[k]+'</option>'}).join('')+'</select></div></div>'
    +'<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Date</th><th>Société</th><th>Type</th><th>N° fiche</th><th>Site</th><th>Période</th><th>Statut</th><th></th></tr></thead><tbody>'
-   +(list.length?list.slice(0,300).map(function(r){return'<tr class="link" data-o="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td>'+esc(names[r.societe_id]||'— à rattacher —')+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+esc(r.numero_fiche||'—')+'</td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+esc(perOf(r.uuid))+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><button class="btn ghost sm">Ouvrir</button></td></tr>'}).join(''):'<tr><td colspan="8" class="muted">Aucune fiche pour ces critères.</td></tr>')
+   +(list.length?list.slice(0,300).map(function(r){return'<tr class="link" data-o="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td>'+esc(names[r.societe_id]||'— à rattacher —')+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+esc(r.numero_fiche||'—')+'</td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+esc(perOf(r.uuid))+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><div style="display:flex;gap:6px"><button class="btn ghost sm">Ouvrir</button><button class="btn ghost sm" data-fa="corbeille" data-fi="'+r.id+'">Corbeille</button><button class="btn ghost sm" style="color:var(--danger)" data-fa="effacer" data-fi="'+r.id+'">Supprimer</button></div></td></tr>'}).join(''):'<tr><td colspan="8" class="muted">Aucune fiche pour ces critères.</td></tr>')
    +'</tbody></table></div><div class="muted" style="font-size:14px;margin-top:8px">'+Math.min(list.length,300)+' fiche(s) affichée(s) sur '+list.length+(list.length>300?' (affinez la recherche)':'')+'</div><div style="margin-top:12px"><button class="btn sm" id="axl">⬇ Exporter la liste (Excel)</button></div><div id="axm" class="err"></div></div>'}
  app(h+body);
  document.querySelectorAll('[data-tile]').forEach(function(b){b.onclick=function(){if(b.dataset.tile==='all')adminF={soc:'',type:'',text:''};adminView(b.dataset.tile)}});
@@ -938,6 +981,8 @@ async function adminView(tab,msg){
  if($('#bk2'))$('#bk2').onclick=function(){var id=$('#bks').value;if(!id){$('#bkm').innerHTML='<p class="err">Choisissez d\'abord une société.</p>';return}cur=ADM.soc.filter(function(x){return x.id===id})[0];sauvegarde($('#bkx').checked)};
  document.querySelectorAll('[data-o]').forEach(function(b){b.onclick=function(e){e.stopPropagation();ficheView(b.dataset.o)}});
  document.querySelectorAll('tr.link[data-o]').forEach(function(tr){tr.onkeydown=function(e){if(e.key==='Enter')ficheView(tr.dataset.o)}});
+ document.querySelectorAll('[data-sa]').forEach(function(b){b.onclick=function(){actionSoc($('#adc'),ADM.soc.filter(function(x){return x.id===b.dataset.si})[0],b.dataset.sa)}});
+ document.querySelectorAll('[data-fa]').forEach(function(b){b.onclick=function(e){e.stopPropagation();actionFiche($('#adc'),ADM.fic.concat(ADM.corb).filter(function(x){return x.id==b.dataset.fi})[0],b.dataset.fa)};b.onkeydown=function(e){e.stopPropagation()}});
  document.querySelectorAll('[data-v]').forEach(function(b){b.onclick=function(){adminF={soc:b.dataset.v,type:'',text:''};adminView('all')}});
  document.querySelectorAll('[data-r]').forEach(function(b){b.onclick=async function(){
   var i=+b.dataset.r,sel=document.querySelector('[data-s="'+i+'"]');
