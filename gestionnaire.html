@@ -84,6 +84,31 @@ table.qt td.q{color:var(--muted);width:55%}
 .gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:14px}
 .gal figure{margin:0;padding:12px;min-width:0;overflow-wrap:anywhere}
 .gal figcaption{font-size:14px;line-height:1.5}
+/* ---------- Espace administrateur : couleurs bordeaux et menu latéral ---------- */
+:root.adm{--bg:#f8f4f4;--line:#e5d6d8;--accent:#7a2e3a;--accent-ink:#fff;--accent-soft:#f5e3e6;--muted:#6d5a5d}
+@media (prefers-color-scheme:dark){:root.adm:not([data-theme="light"]){--bg:#1a1012;--surface:#271a1d;--ink:#f3e9ea;--muted:#c0a8ac;--line:#46313a;--accent:#e59aa6;--accent-ink:#2b0d12;--accent-soft:#44232b}}
+.adm .strata{display:none}
+.adm .wrap{max-width:none;padding:0}
+.shell{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+.side{background:#5c1f2a;color:#fff;padding:24px 14px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100vh;overflow:auto}
+.side .brand{font:700 20px var(--fd);padding:0 10px}
+.side .who{font-size:12px;color:#f0cfd4;padding:0 10px 18px;overflow-wrap:anywhere}
+.side button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;border:0;background:transparent;color:#fbeaec;font:500 15px var(--fb);padding:11px 12px;border-radius:2px;cursor:pointer}
+.side button:hover{background:rgba(255,255,255,.1)}
+.side button.on{background:#fff;color:#5c1f2a;font-weight:600}
+.side button b{font-size:12px;background:rgba(0,0,0,.22);color:inherit;border-radius:99px;padding:1px 9px}
+.side button.on b{background:#f5e3e6}
+.side .out{margin-top:auto;border:1px solid rgba(255,255,255,.35);justify-content:center}
+.side button:focus-visible{outline:3px solid #e8c766}
+.main{padding:28px 32px;min-width:0;max-width:1180px;width:100%}
+.adm .card{border-radius:3px}
+.adm .btn{border-radius:3px}
+.adm input,.adm select{border-radius:3px}
+.adm thead th{background:var(--accent-soft);color:var(--accent)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px}
+.tiles button{background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:14px 16px;text-align:left;cursor:pointer;color:var(--muted);font:500 13px var(--fb)}
+.tiles button strong{display:block;font:700 30px var(--fd);color:var(--accent)}
+@media (max-width:760px){.shell{grid-template-columns:1fr;align-content:start}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:12px}.side .brand,.side .who{width:100%;padding-bottom:4px}.side button{white-space:nowrap}.side .out{margin:0}.main{padding:16px}}
 </style>
 </head>
 <body>
@@ -96,14 +121,25 @@ table.qt td.q{color:var(--muted);width:55%}
 <script src="config.js"></script>
 <script>
 var CFG=window.CONFIG||{};
-var DEMO=!CFG.SUPABASE_URL||/REFERENCE/.test(CFG.SUPABASE_URL)||location.hash==='#demo';
+var DEMO=!CFG.SUPABASE_URL||/REFERENCE/.test(CFG.SUPABASE_URL)||/^#demo/.test(location.hash);
 var S=null,sb=null,soc=[],cur=null,user=null,filters={type:'',from:'',to:'',text:'',stat:''},rows=[],total=0,PAGE=50;
 var $=function(s){return document.querySelector(s)};
 function cleanLbl(l){return String(l).replace(/\s*[–-]?\s*n°\s*\$\{[^}]*\}/g,'').replace(/\$\{[^}]*\}/g,'').replace(/\s{2,}/g,' ').replace(/\s*[–-]\s*$/,'').trim()}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fdate(v){if(!v)return'';var d=new Date(v);return isNaN(d)?String(v):d.toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})}
 function typeName(u){return S[u]?S[u].title:'Type inconnu'}
-function app(h){$('#app').innerHTML=h}
+var adminOn=false;
+/* Active ou coupe l'habillage administrateur (couleurs, icône, menu). */
+function modeAdmin(on){adminOn=on;document.documentElement.classList.toggle('adm',on);document.title=(on?'Administration':'Espace gestionnaire')+' · Fiches d\'enquête';majIcone(on)}
+var SECTIONS=[['orph','À rattacher'],['all','Toutes les fiches'],['soc','Sociétés'],['cpt','Comptes'],['suivi','Suivi mensuel'],['save','Sauvegardes']];
+function compte(k){return k==='orph'?ADM.fic.filter(function(r){return!r.societe_id}).length:k==='all'?ADM.fic.length:k==='soc'?ADM.soc.length:k==='cpt'?ADM.cpt.length:null}
+function app(h){
+ if(!adminOn){$('#app').innerHTML=h;return}
+ $('#app').innerHTML='<div class="shell"><nav class="side" aria-label="Menu administrateur"><div class="brand">Administration</div><div class="who">'+esc(user&&user.email||'')+'</div>'
+  +SECTIONS.map(function(t){var n=compte(t[0]);return'<button data-t="'+t[0]+'" class="'+(t[0]===adminTab?'on':'')+'"'+(t[0]===adminTab?' aria-current="page"':'')+'><span>'+t[1]+'</span>'+(n===null?'':'<b>'+n+'</b>')+'</button>'}).join('')
+  +'<button class="out" id="lo">'+(DEMO?'Démo':'Se déconnecter')+'</button></nav><main class="main">'+h+'</main></div>';
+ $('#app').querySelectorAll('.side [data-t]').forEach(function(b){b.onclick=function(){adminView(b.dataset.t)}});
+ $('#lo').onclick=logout}
 
 /* ---------- Accès aux données (réel ou démo) ---------- */
 var VALID=/^[A-Za-z0-9_-]{6,24}$/;
@@ -287,6 +323,7 @@ function newSocView(canCancel){
    try{localStorage.setItem('soc_cur',cur.id)}catch(x){}filters={type:'',from:'',to:'',text:'',stat:''};flash='Société créée. Son code : '+cur.code;listView()}catch(x){$('#sm').textContent=errMsg(x)}}}
 
 async function loadSocietes(){
+ if(isAdmin){modeAdmin(true);adminView(adminTab);return}
  soc=await api.societes();
  if(!soc.length){if(isAdmin){adminView('orph')}else newSocView(false);return}
  var saved=null;try{saved=localStorage.getItem('soc_cur')}catch(e){}
@@ -353,7 +390,7 @@ async function trashView(){
  app(h);$('#bk').onclick=backHome;
  document.querySelectorAll('[data-rs]').forEach(function(b){b.onclick=async function(){try{await api.updateSociete(b.dataset.rs,{supprimee_le:null});trashView()}catch(x){$('#tm').textContent=errMsg(x)}}});
  document.querySelectorAll('[data-rf]').forEach(function(b){b.onclick=async function(){try{await api.setFicheDeleted(b.dataset.rf,false);trashView()}catch(x){$('#tm').textContent=errMsg(x)}}})}
-function backHome(){if(!soc.length){if(isAdmin)adminView();else newSocView(false)}else{if(!cur||!soc.some(function(s){return s.id===cur.id}))cur=soc[0];listView()}}
+function backHome(){if(isAdmin){adminView();return}if(!soc.length){if(isAdmin)adminView();else newSocView(false)}else{if(!cur||!soc.some(function(s){return s.id===cur.id}))cur=soc[0];listView()}}
 
 function accountView(){
  var em=(user&&user.email)||'';
@@ -723,7 +760,7 @@ async function exportList(list){
 var isAdmin=false,backFn=null,adminTab='orph',adminF={soc:'',type:'',text:''},ADM={soc:[],fic:[],cpt:[]};
 function goBack(){if(backFn)backFn();else listView()}
 api.estAdmin=async function(){
- if(DEMO)return true;
+ if(DEMO)return location.hash==='#demo-admin';
  try{var r=await sb.rpc('est_admin');return !r.error&&r.data===true}catch(e){return false}};
 api.adminSocietes=async function(){
  if(DEMO)return DB.soc.map(function(s){return{id:s.id,nom:s.nom,code:s.code,cree_le:s.cree_le,supprimee_le:s.supprimee_le,email:'demo@exemple.org',nb_fiches:DB.fiches.filter(function(r){return r.societe_id===s.id&&!r.supprimee_le}).length}});
@@ -825,11 +862,10 @@ async function adminView(tab,msg){
  catch(x){app('<div class="card err">'+esc(errMsg(x))+'</div><button class="btn ghost" id="bk">Retour</button>');$('#bk').onclick=backHome;return}
  var names={};ADM.soc.forEach(function(s){names[s.id]=s.nom});
  var orph=ADM.fic.filter(function(r){return!r.societe_id});
- var tabs=[['orph','À rattacher ('+orph.length+')'],['soc','Sociétés ('+ADM.soc.length+')'],['cpt','Comptes ('+ADM.cpt.length+')'],['all','Toutes les fiches ('+ADM.fic.length+')'],['suivi','Suivi mensuel']];
- var h='<div class="top"><div class="row" style="align-items:center;flex:1 1 300px"><div><h1>Espace administrateur</h1><div class="muted" style="font-size:13px">Connecté : '+esc(user&&user.email||'')+'</div></div></div>'
-  +'<div class="row" style="flex:0 0 auto;align-items:center"><div class="fit"><button class="btn ghost sm" id="am">'+(soc.length?'Mon espace société':'Créer ma société')+'</button></div><div class="fit"><button class="btn ghost sm" id="lo">'+(DEMO?'Démo':'Se déconnecter')+'</button></div></div></div>'
+ var titre=(SECTIONS.filter(function(t){return t[0]===adminTab})[0]||SECTIONS[0])[1];
+ var h='<h1 class="big" style="margin-top:0">'+titre+'</h1>'
   +(msg?'<div class="card ok" role="status">'+esc(msg)+'</div>':'')
-  +'<div class="stabs" id="atb" role="tablist">'+tabs.map(function(t){return'<button role="tab" data-t="'+t[0]+'" aria-selected="'+(t[0]===adminTab)+'" class="'+(t[0]===adminTab?'on':'')+'">'+esc(t[1])+'</button>'}).join('')+'</div>';
+  +'<div class="tiles">'+[['orph','fiche(s) à rattacher'],['all','fiche(s) au total'],['soc','société(s)'],['cpt','compte(s)']].map(function(t){return'<button data-tile="'+t[0]+'"><strong>'+compte(t[0])+'</strong>'+t[1]+'</button>'}).join('')+'</div>';
  var socOpts=function(sel,all){return(all?'<option value="">'+all+'</option>':'<option value="">Choisir une société…</option>')+ADM.soc.filter(function(s){return!s.supprimee_le}).map(function(s){return'<option value="'+esc(s.id)+'"'+(sel===s.id?' selected':'')+'>'+esc(s.nom)+'</option>'}).join('')};
  var body='';
  if(adminTab==='orph'){
@@ -847,6 +883,9 @@ async function adminView(tab,msg){
    +'<div class="scroll"><table><thead><tr><th>Compte (e-mail)</th><th>Sociétés</th><th>Fiches</th><th>Créé le</th><th>État</th><th>Action</th></tr></thead><tbody>'
    +(ADM.cpt.length?ADM.cpt.map(function(c,i){return'<tr><td>'+esc(c.email||'—')+'</td><td>'+esc(c.nb_societes)+'</td><td>'+esc(c.nb_fiches)+'</td><td class="nowrap">'+esc(fdate(c.cree_le))+'</td><td>'+(c.supprime_le?'<span class="badge">corbeille</span><br><span class="muted" style="font-size:13px">'+daysLeft(c.supprime_le)+' jour(s) restant(s)</span>':'Actif')+'</td><td>'+(c.supprime_le?'<div style="display:flex;flex-direction:column;gap:6px;min-width:190px"><button class="btn ghost sm" data-cr="'+i+'">Restaurer</button><button class="btn sm" style="background:var(--danger)" data-ce="'+i+'">Supprimer définitivement</button></div>':'<button class="btn ghost sm" data-ct="'+i+'">Mettre à la corbeille</button>')+'</td></tr>'}).join(''):'<tr><td colspan="6" class="muted">Aucun compte gestionnaire.</td></tr>')
    +'</tbody></table></div><div id="cpm"></div></div>'}
+ else if(adminTab==='save'){
+  body='<div class="card"><h2>Sauvegarde complète d\'une société</h2><p class="muted">Un fichier ZIP avec toutes les réponses, la liste, les photos et les fichiers joints.</p><label for="bks">Société</label><select id="bks">'+socOpts('')+'</select>'
+   +'<label class="chk"><input type="checkbox" id="bkx" checked> Inclure un fichier Excel par fiche (plus long)</label><div style="margin-top:12px"><button class="btn sm" id="bk2">⬇ Télécharger la sauvegarde complète</button></div><div id="bkm" style="margin-top:10px"></div></div>'}
  else if(adminTab==='suivi'){
   var sel=adminF.suiviSoc||(ADM.soc[0]&&ADM.soc[0].id)||'';
   body='<div class="card"><h2>Suivi mensuel</h2><label for="ss">Société</label><select id="ss">'+socOpts(sel,'').replace('<option value="">Choisir une société…</option>','')+'</select><div id="sb" style="margin-top:12px"></div></div>'}
@@ -858,10 +897,11 @@ async function adminView(tab,msg){
    +'<div><label for="ft">Type de fiche</label><select id="ft">'+opts+'</select></div><div><label for="fx">Site ou numéro</label><input id="fx" value="'+esc(adminF.text)+'" placeholder="Rechercher"></div></div>'
    +'<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Date</th><th>Société</th><th>Type</th><th>N° fiche</th><th>Site</th><th>Statut</th><th></th></tr></thead><tbody>'
    +(list.length?list.slice(0,300).map(function(r){return'<tr class="link" data-o="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td>'+esc(names[r.societe_id]||'— à rattacher —')+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+esc(r.numero_fiche||'—')+'</td><td>'+esc(r.site||'—')+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><button class="btn ghost sm">Ouvrir</button></td></tr>'}).join(''):'<tr><td colspan="7" class="muted">Aucune fiche pour ces critères.</td></tr>')
-   +'</tbody></table></div><div class="muted" style="font-size:14px;margin-top:8px">'+Math.min(list.length,300)+' fiche(s) affichée(s) sur '+list.length+(list.length>300?' (affinez la recherche)':'')+'</div></div>'}
+   +'</tbody></table></div><div class="muted" style="font-size:14px;margin-top:8px">'+Math.min(list.length,300)+' fiche(s) affichée(s) sur '+list.length+(list.length>300?' (affinez la recherche)':'')+'</div><div style="margin-top:12px"><button class="btn sm" id="axl">⬇ Exporter la liste (Excel)</button></div><div id="axm" class="err"></div></div>'}
  app(h+body);
- $('#lo').onclick=logout;$('#am').onclick=function(){soc.length?backHome():newSocView(true)};
- $('#atb').querySelectorAll('button').forEach(function(b){b.onclick=function(){adminView(b.dataset.t)}});
+ document.querySelectorAll('[data-tile]').forEach(function(b){b.onclick=function(){if(b.dataset.tile==='all')adminF={soc:'',type:'',text:''};adminView(b.dataset.tile)}});
+ if($('#axl'))$('#axl').onclick=function(){exportList(list).catch(function(x){$('#axm').textContent=x.message})};
+ if($('#bk2'))$('#bk2').onclick=function(){var id=$('#bks').value;if(!id){$('#bkm').innerHTML='<p class="err">Choisissez d\'abord une société.</p>';return}cur=ADM.soc.filter(function(x){return x.id===id})[0];sauvegarde($('#bkx').checked)};
  document.querySelectorAll('[data-o]').forEach(function(b){b.onclick=function(e){e.stopPropagation();ficheView(b.dataset.o)}});
  document.querySelectorAll('tr.link[data-o]').forEach(function(tr){tr.onkeydown=function(e){if(e.key==='Enter')ficheView(tr.dataset.o)}});
  document.querySelectorAll('[data-v]').forEach(function(b){b.onclick=function(){adminF={soc:b.dataset.v,type:'',text:''};adminView('all')}});
@@ -903,9 +943,9 @@ async function adminView(tab,msg){
 /* Icône de l'onglet selon le compte connecté. */
 function majIcone(admin){var l=document.getElementById('fav');if(l)l.href=admin?'icone-admin.svg':'icone-gestionnaire.svg'}
 async function afterLogin(session){
- if(!session){majIcone(false);authView('in');return}
+ if(!session){isAdmin=false;backFn=null;modeAdmin(false);authView('in');return}
  user=session.user;
- try{isAdmin=await api.estAdmin();majIcone(isAdmin);var st=await api.statutCompte();if(st){restoreView(st.supprime_le);return}await loadSocietes()}
+ try{modeAdmin(false);isAdmin=await api.estAdmin();majIcone(isAdmin);var st=await api.statutCompte();if(st){restoreView(st.supprime_le);return}await loadSocietes()}
  catch(x){app('<div class="card err">'+esc(errMsg(x))+'</div>')}}
 /* structure.json est rangé par étiquette (pm, ex, re) ; on le range ici par UID Kobo, lu dans config.js (bloc FORMS). */
 var DEMO_UIDS={pm:'aiDFEjzPbb9XhQtxHMkEvp',ex:'anVthKYbRWT62fEKEv84C7',re:'ahm2fHGsKsTpU58MApoiB4'};
@@ -922,11 +962,11 @@ async function chargerStructure(){
  var started=false;
  sb.auth.onAuthStateChange(function(ev,s){
   setTimeout(function(){ // différé : ne pas appeler la base à l'intérieur de l'écouteur
-   if(ev==='PASSWORD_RECOVERY'){started=true;recovering=true;recoveryView();return}
+   if(ev==='PASSWORD_RECOVERY'){started=true;recovering=true;modeAdmin(false);recoveryView();return}
    if(recovering&&(ev==='INITIAL_SESSION'||ev==='SIGNED_IN')){started=true;if(s)recoveryView();else authView('in',{ok:false,t:'Lien expiré ou déjà utilisé. Demandez un nouveau lien.'});return}
    if(ev==='INITIAL_SESSION'){started=true;afterLogin(s)}
    else if(ev==='SIGNED_IN'){started=true;if(!user||(s&&s.user.id!==user.id))afterLogin(s)}
-   else if(ev==='SIGNED_OUT'){user=null;soc=[];cur=null;authView('in')}
+   else if(ev==='SIGNED_OUT'){user=null;soc=[];cur=null;isAdmin=false;backFn=null;adminTab='orph';adminF={soc:'',type:'',text:''};modeAdmin(false);authView('in')}
   },0)});
  setTimeout(async function(){if(started)return;var r=await sb.auth.getSession();if(!started){started=true;afterLogin(r.data.session)}},1500);
 })();
