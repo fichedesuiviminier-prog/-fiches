@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Espace gestionnaire · Fiches d'enquête</title>
+<link rel="icon" type="image/svg+xml" id="fav" href="icone-gestionnaire.svg">
+<link rel="apple-touch-icon" href="icone-gestionnaire-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
 :root{
@@ -898,10 +900,12 @@ async function adminView(tab,msg){
   $('#fx').onchange=function(){adminF.text=this.value;adminView('all')}}}
 
 /* ---------- Démarrage ---------- */
+/* Icône de l'onglet selon le compte connecté. */
+function majIcone(admin){var l=document.getElementById('fav');if(l)l.href=admin?'icone-admin.svg':'icone-gestionnaire.svg'}
 async function afterLogin(session){
- if(!session){authView('in');return}
+ if(!session){majIcone(false);authView('in');return}
  user=session.user;
- try{isAdmin=await api.estAdmin();var st=await api.statutCompte();if(st){restoreView(st.supprime_le);return}await loadSocietes()}
+ try{isAdmin=await api.estAdmin();majIcone(isAdmin);var st=await api.statutCompte();if(st){restoreView(st.supprime_le);return}await loadSocietes()}
  catch(x){app('<div class="card err">'+esc(errMsg(x))+'</div>')}}
 /* structure.json est rangé par étiquette (pm, ex, re) ; on le range ici par UID Kobo, lu dans config.js (bloc FORMS). */
 var DEMO_UIDS={pm:'aiDFEjzPbb9XhQtxHMkEvp',ex:'anVthKYbRWT62fEKEv84C7',re:'ahm2fHGsKsTpU58MApoiB4'};
