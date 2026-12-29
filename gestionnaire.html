@@ -109,6 +109,26 @@ table.qt td.q{color:var(--muted);width:55%}
 .tiles button{background:var(--surface);border:1px solid var(--line);border-radius:3px;padding:14px 16px;text-align:left;cursor:pointer;color:var(--muted);font:500 13px var(--fb)}
 .tiles button strong{display:block;font:700 30px var(--fd);color:var(--accent)}
 @media (max-width:760px){.shell{grid-template-columns:1fr;align-content:start}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:12px}.side .brand,.side .who{width:100%;padding-bottom:4px}.side button{white-space:nowrap}.side .out{margin:0}.main{padding:16px}}
+/* ---------- Formats : une couleur et un repère ---------- */
+.badge.per{margin-right:6px}
+.badge.per-m{background:#e1ecfb;color:#1b4a8a}.badge.per-t{background:#fdf0cc;color:#7a5200}.badge.per-a{background:#e2dcf6;color:#4b2e93}
+/* ---------- Plusieurs boutons dans une case : les uns sous les autres ---------- */
+td.acts .btn{display:block;width:100%;margin:0 0 6px;white-space:nowrap}
+td.acts>div{display:flex!important;flex-direction:column!important;flex-wrap:nowrap!important;min-width:0!important;gap:0!important}
+.adm .main{max-width:1400px}
+.adm .main table{font-size:13px}.adm .main td,.adm .main th{padding-left:6px;padding-right:6px}.adm .main th{letter-spacing:0;font-size:11px}
+/* ---------- Téléphone : une carte par ligne ---------- */
+@media (max-width:700px){
+  table.cards,table.cards tbody,table.cards tr,table.cards td{display:block;width:100%}
+  table.cards thead{display:none}
+  table.cards tr{border:1px solid var(--line);border-radius:10px;padding:6px 12px;margin-bottom:10px;background:var(--surface)}
+  table.cards td{display:flex;gap:10px;justify-content:flex-end;align-items:flex-start;border-bottom:1px solid var(--line);padding:8px 0;text-align:right;white-space:normal;overflow-wrap:anywhere}
+  table.cards td:last-child{border-bottom:0}
+  table.cards td[data-l]::before{content:attr(data-l);margin-right:auto;font-size:12px;font-weight:600;color:var(--muted);text-align:left;flex:0 0 34%}
+  table.cards td:empty{display:none}
+  table.cards td[colspan]{justify-content:center;text-align:center}
+  table.cards td.acts{display:block}
+}
 </style>
 </head>
 <body>
@@ -127,6 +147,17 @@ var $=function(s){return document.querySelector(s)};
 function cleanLbl(l){return String(l).replace(/\s*[–-]?\s*n°\s*\$\{[^}]*\}/g,'').replace(/\$\{[^}]*\}/g,'').replace(/\s{2,}/g,' ').replace(/\s*[–-]\s*$/,'').trim()}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function fdate(v){if(!v)return'';var d=new Date(v);return isNaN(d)?String(v):d.toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})}
+/* Donne à chaque tableau ses étiquettes (cartes sur téléphone) et empile les boutons. */
+function habiller(){
+ document.querySelectorAll('table:not(.qt):not(.cards)').forEach(function(t){
+  if(t.querySelector('thead'))t.classList.add('cards')});
+ document.querySelectorAll('table.cards').forEach(function(t){
+  var h=[].map.call(t.querySelectorAll('thead th'),function(x){return x.textContent.trim()});
+  t.querySelectorAll('tbody tr').forEach(function(tr){[].forEach.call(tr.children,function(td,i){
+   if(td.colSpan>1)return;
+   if(h[i]&&!td.hasAttribute('data-l'))td.setAttribute('data-l',h[i]);
+   if(td.querySelectorAll('button').length>1&&!td.querySelector('select'))td.classList.add('acts')})})})}
+new MutationObserver(habiller).observe(document.body,{childList:true,subtree:true});
 function typeName(u){return S[u]?S[u].title:'Type inconnu'}
 var adminOn=false;
 /* Active ou coupe l'habillage administrateur (couleurs, icône, menu). */
@@ -338,7 +369,7 @@ function perMatch(u,fmt,mois){
 function filtresPeriode(v,id1,id2){return'<div><label for="'+id1+'">Format</label><select id="'+id1+'"><option value="">Tous</option>'+[['mensuel','Mensuel'],['trimestriel','Trimestriel'],['annuel','Annuel']].map(function(o){return'<option value="'+o[0]+'"'+(v.fmt===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div><div><label for="'+id2+'">Mois couvert</label><input id="'+id2+'" type="month" value="'+esc(v.mois||'')+'"></div>'}
 function visibleRows(){var t=filters.text.toLowerCase();return rows.filter(function(r){return(!t||((r.site||'')+' '+(r.numero_fiche||'')).toLowerCase().indexOf(t)>-1)&&(!filters.stat||(filters.stat==='_dup'?!!DUP[r.uuid]:stOf(r)===filters.stat))&&perMatch(r.uuid,filters.fmt,filters.mois)})}
 function tableRows(){var v=visibleRows();if(!v.length)return'<tr><td colspan="7" class="muted">Aucune fiche pour ces critères.</td></tr>';
- return v.map(function(r){return'<tr class="link" data-id="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+esc(r.numero_fiche||'—')+'</td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+esc(perOf(r.uuid))+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><button class="btn ghost sm">Ouvrir</button></td></tr>'}).join('')}
+ return v.map(function(r){return'<tr class="link" data-id="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+esc(r.numero_fiche||'—')+'</td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+perTag(r.uuid)+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><button class="btn ghost sm">Ouvrir</button></td></tr>'}).join('')}
 
 async function listView(){
  backFn=null;
@@ -944,6 +975,10 @@ function perLbl(p,m){if(!m)return'';if(p==='annuel')return m.slice(0,4);
  return p==='trimestriel'?moisLbl(m)+' – '+moisLbl(moisDe(moisNum(m)+2)):moisLbl(m)}
 function dataPer(data){var x=periodeDe(data||{});return perLbl(x.periodicite,x.mois)}
 function perOf(u){var x=PER[u];return x&&x.mois?perLbl(x.periodicite||'mensuel',x.mois):'—'}
+/* Période précédée d'un repère coloré : Mois, Trim. ou An. */
+function perTag(u){var x=PER[u];if(!x||!x.mois)return'—';var p=x.periodicite||'mensuel';
+ var t=p==='annuel'?['a','An']:p==='trimestriel'?['t','Trim.']:['m','Mois'];
+ return'<span class="badge per per-'+t[0]+'">'+t[1]+'</span>'+esc(perOf(u))}
 api.suivi=async function(){
  if(DEMO)return DB.fiches.filter(function(r){return!r.supprimee_le&&r.donnees&&periodeDe(r.donnees).mois}).map(function(r){var p=periodeDe(r.donnees);return{id:r.id,uuid:r.uuid||('d'+r.id),societe_id:r.societe_id,type_fiche:r.type_fiche,site:String(r.site||'').trim(),mois:p.mois,periodicite:p.periodicite}});
  var out=[],from=0,step=1000;
@@ -1076,7 +1111,7 @@ async function adminView(tab,msg){
    +'<div><label for="ft">Type de fiche</label><select id="ft">'+opts+'</select></div><div><label for="fx">Site ou numéro</label><input id="fx" value="'+esc(adminF.text)+'" placeholder="Rechercher"></div>'+filtresPeriode(adminF,'afm','amo')
    +'<div><label for="afs">Statut</label><select id="afs"><option value="">Tous</option>'+Object.keys(ST_LABEL).map(function(k){return'<option value="'+k+'"'+(adminF.stat===k?' selected':'')+'>'+ST_LABEL[k]+'</option>'}).join('')+'</select></div></div>'
    +'<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Date</th><th>Société</th><th>Type</th><th>N° fiche</th><th>Site</th><th>Période</th><th>Statut</th><th></th></tr></thead><tbody>'
-   +(list.length?list.slice(0,300).map(function(r){return'<tr class="link" data-o="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td>'+esc(names[r.societe_id]||'— à rattacher —')+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+esc(r.numero_fiche||'—')+'</td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+esc(perOf(r.uuid))+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><div style="display:flex;gap:6px"><button class="btn ghost sm">Ouvrir</button><button class="btn ghost sm" data-fa="corbeille" data-fi="'+r.id+'">Corbeille</button><button class="btn ghost sm" style="color:var(--danger)" data-fa="effacer" data-fi="'+r.id+'">Supprimer</button></div></td></tr>'}).join(''):'<tr><td colspan="8" class="muted">Aucune fiche pour ces critères.</td></tr>')
+   +(list.length?list.slice(0,300).map(function(r){return'<tr class="link" data-o="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td>'+esc(names[r.societe_id]||'— à rattacher —')+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+esc(r.numero_fiche||'—')+'</td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+perTag(r.uuid)+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><div style="display:flex;gap:6px"><button class="btn ghost sm">Ouvrir</button><button class="btn ghost sm" data-fa="corbeille" data-fi="'+r.id+'">Corbeille</button><button class="btn ghost sm" style="color:var(--danger)" data-fa="effacer" data-fi="'+r.id+'">Supprimer</button></div></td></tr>'}).join(''):'<tr><td colspan="8" class="muted">Aucune fiche pour ces critères.</td></tr>')
    +'</tbody></table></div><div class="muted" style="font-size:14px;margin-top:8px">'+Math.min(list.length,300)+' fiche(s) affichée(s) sur '+list.length+(list.length>300?' (affinez la recherche)':'')+'</div><div style="margin-top:12px"><button class="btn sm" id="axl">⬇ Exporter la liste (Excel)</button></div><div id="axm" class="err"></div></div>'}
  app(h+body);
  document.querySelectorAll('[data-tile]').forEach(function(b){b.onclick=function(){if(b.dataset.tile==='all')adminF={soc:'',type:'',text:''};adminView(b.dataset.tile)}});
