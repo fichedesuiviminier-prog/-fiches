@@ -179,6 +179,8 @@ cards.addEventListener('click',function(e){
 codeEl.addEventListener('input',refresh);
 window.addEventListener('hashchange',function(){if(lireLien())refresh()});
 oubli.addEventListener('click',function(){codeEl.value='';refresh();codeEl.focus()});
+/* La page s'ouvre aussi sans réseau, après une première visite. */
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 refresh();
 </script>
 
