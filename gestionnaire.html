@@ -45,6 +45,13 @@ input:focus-visible,select:focus-visible,button:focus-visible,a:focus-visible{ou
 .tabs button{flex:1;padding:10px;border:1.5px solid var(--line);background:transparent;color:var(--muted);border-radius:8px;font:600 15px var(--fb);cursor:pointer}
 .tabs button.on{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
 .code{font:600 22px var(--fd);letter-spacing:.12em;background:var(--accent-soft);color:var(--accent);padding:6px 14px;border-radius:8px;display:inline-block}
+#tbc summary{cursor:pointer;font:600 18px var(--fd)}#tbr{font:400 14px var(--fb)}
+.tuiles{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.tuile{flex:1 1 110px;border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.tuile strong{display:block;font:700 24px var(--fd)}.tuile span{font-size:13px}
+.graphes{display:flex;gap:24px;flex-wrap:wrap}.graphes>div{min-width:0}.titre{font-size:13px;font-weight:600;margin-bottom:6px}
+.barres{display:flex;height:112px}.col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px;min-width:0;font-size:11px;color:var(--muted)}
+.col i{width:70%;max-width:24px;background:var(--accent);border-radius:4px 4px 0 0}
+.ligne{margin-bottom:6px}.ligne div{display:flex;justify-content:space-between;gap:8px;font-size:13px}.ligne i{display:block;height:6px;border-radius:4px;background:var(--accent)}@media(max-width:360px){.col{font-size:9px}}
 .scroll{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:9px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
@@ -374,6 +381,7 @@ function visibleRows(){var t=filters.text.toLowerCase();return rows.filter(funct
 function tableRows(){var v=visibleRows();if(!v.length)return'<tr><td colspan="7" class="muted">Aucune fiche pour ces critères.</td></tr>';
  return v.map(function(r){return'<tr class="link" data-id="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+celluleNum(r)+'</td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+perTag(r.uuid)+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><button class="btn ghost sm">Ouvrir</button></td></tr>'}).join('')}
 
+function tbOuvert(){try{return localStorage.getItem('tb_ouvert')==='1'}catch(e){return false}}
 async function listView(){
  backFn=null;
  var opts='<option value="">Tous les types</option>'+Object.keys(S).map(function(u){return'<option value="'+u+'"'+(filters.type===u?' selected':'')+'>'+esc(S[u].title)+'</option>'}).join('');
@@ -383,6 +391,7 @@ async function listView(){
  +'<div class="row" style="align-items:center"><div class="fit"><span class="code" id="cd">'+esc(cur.code)+'</span></div><div class="fit"><button class="btn ghost sm" id="cp">Copier</button></div>'
    +'<div class="fit"><button class="btn sm" id="wa">Envoyer par WhatsApp</button></div><div class="fit"><button class="btn ghost sm" id="qr">QR code</button></div>'
  +'<div class="fit"><button class="btn ghost sm" id="nc">Changer le code</button></div><div class="fit"><button class="btn ghost sm" id="ds">Supprimer cette société</button></div></div><div id="cm" style="margin-top:10px"></div></div>'
+ +'<details class="card" id="tbc"'+(tbOuvert()?' open':'')+'><summary>Tableau de bord<span class="muted" id="tbr"></span></summary><div id="tbd"><p class="muted">Chargement…</p></div></details>'
  +'<div class="card"><h2>Suivi des envois</h2><p class="muted">Quels sites ont envoyé leur fiche (mensuelle, trimestrielle ou annuelle), et lesquels manquent.</p><button class="btn sm" id="sv">Ouvrir le suivi des envois</button></div>'
  +'<div class="card"><h2>Fiches reçues</h2><div class="row"><div><label for="ft">Type de fiche</label><select id="ft">'+opts+'</select></div>'
  +'<div><label for="ff">Du</label><input id="ff" type="date" value="'+filters.from+'"></div><div><label for="fu">Au</label><input id="fu" type="date" value="'+filters.to+'"></div>'
@@ -396,6 +405,8 @@ async function listView(){
  +'<div class="row" style="align-items:center;margin-top:12px"><div class="fit"><button class="btn sm" id="bk2">⬇ Télécharger la sauvegarde complète</button></div></div><div id="bkm" style="margin-top:10px"></div></div>');
  bindBar();
  messagesCarte();
+ $('#tbc').ontoggle=function(){try{localStorage.setItem('tb_ouvert',this.open?'1':'0')}catch(e){}};
+ tableauBord();
  $('#sv').onclick=suiviView;
  $('#bk2').onclick=function(){sauvegarde($('#bkx').checked)};
  $('#wa').onclick=function(){whatsapp('Bonjour. Pour la fiche de suivi ('+cur.nom+'), ouvrez ce lien :\n'+lienSite(cur.code)+'\nCode : '+cur.code+'\nNe partagez pas ce message.')};
@@ -986,6 +997,46 @@ api.suivi=async function(){
  if(DEMO)return DB.fiches.filter(function(r){return!r.supprimee_le&&r.donnees&&periodeDe(r.donnees).mois}).map(function(r){var p=periodeDe(r.donnees);return{id:r.id,uuid:r.uuid||('d'+r.id),societe_id:r.societe_id,type_fiche:r.type_fiche,site:String(r.site||'').trim(),mois:p.mois,periodicite:p.periodicite}});
  var out=[],from=0,step=1000;
  for(;;){var l=T(await sb.rpc('suivi_fiches').range(from,from+step-1));out=out.concat(l);if(l.length<step)return out;from+=step}};
+/* ---------- Tableau de bord ---------- */
+api.resume=async function(){
+ if(DEMO)return DB.fiches.filter(function(r){return r.societe_id===cur.id&&!r.supprimee_le}).map(function(r){return{uuid:r.uuid||('d'+r.id),type_fiche:r.type_fiche,soumise_le:r.soumise_le}});
+ var out=[],from=0,step=1000;
+ for(;;){var l=T(await sb.from('fiches').select('uuid,type_fiche,soumise_le').eq('societe_id',cur.id).is('supprimee_le',null).order('id').range(from,from+step-1));out=out.concat(l);if(l.length<step)return out;from+=step}};
+/* Sites sans fiche pour la dernière période terminée (même règle que « Manquante » dans le suivi). */
+function retards(all,sid){
+ var an=analyseSuivi(all,sid),d=new Date(),now=d.getFullYear()*12+d.getMonth(),hid=HID[sid]||[],out=[];
+ Object.keys(an.rowsM).forEach(function(k){
+  if(hid.indexOf(k)>-1)return;
+  var o=an.rowsM[k],p=o.per,pas=PAS[p],ph=p==='trimestriel'?o.first%3:0;
+  function debut(n){return n-((n-ph)%pas+pas)%pas}
+  var prev=debut(now)-pas,a=o.list.some(function(r){return debut(moisNum(r.mois))===prev});
+  if(a||debut(o.first)>prev||!an.attendu(o,prev))return;
+  var der=Math.max.apply(null,o.list.map(function(r){return moisNum(r.mois)}));
+  out.push({site:o.site||'(sans site)',type:typeName(o.type),der:perLbl(p,moisDe(der))})});
+ return out.sort(function(a,b){return a.site.localeCompare(b.site)})}
+async function tableauBord(){
+ var box=$('#tbd');if(!box)return;var sid=cur.id;
+ try{
+  var r=await Promise.all([api.resume(),api.suivi(),api.statuts(),HID[sid]?null:chargerMasques(sid)]),l=r[0],ret=retards(r[1],sid);
+  if($('#tbd')!==box||cur.id!==sid)return;
+  var d=new Date(),an=d.getFullYear(),now=an*12+d.getMonth(),noms=['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
+  var mois=[0,0,0,0,0,0,0,0,0,0,0,0],types={},corr=0,cetteAnnee=0;
+  Object.keys(S).forEach(function(u){types[u]=0});
+  l.forEach(function(f){var x=new Date(f.soumise_le),i=x.getFullYear()*12+x.getMonth()-(now-11);
+   if(i>=0&&i<12)mois[i]++;if(x.getFullYear()===an)cetteAnnee++;
+   if(stOf(f)==='a_corriger')corr++;types[f.type_fiche]=(types[f.type_fiche]||0)+1});
+  $('#tbr').textContent=' — '+l.length+' fiche(s) · '+corr+' à corriger · '+ret.length+' site(s) en retard';
+  var tuile=function(n,t,c){return'<div class="tuile"><strong'+(c&&n?' style="color:'+c+'"':'')+'>'+n+'</strong><span class="muted">'+t+'</span></div>'};
+  var max=Math.max.apply(null,mois.concat(1));
+  var barres=mois.map(function(n,i){var m=now-11+i,nom=noms[m%12],an2=Math.floor(m/12);
+   return'<div class="col" title="'+nom+' '+an2+' : '+n+' fiche(s)"><span>'+(n||'')+'</span><i style="height:'+Math.round(n/max*70)+'px"></i><span>'+nom+'</span></div>'}).join('');
+  var mt=Math.max.apply(null,Object.keys(types).map(function(u){return types[u]}).concat(1));
+  var parType=Object.keys(types).map(function(u){return'<div class="ligne"><div><span>'+esc(typeName(u))+'</span><strong>'+types[u]+'</strong></div><i style="width:'+(types[u]/mt*100)+'%"></i></div>'}).join('');
+  var lr=ret.slice(0,8).map(function(x){return esc(x.site)+' <span class="muted">('+esc(x.type)+', dernière : '+esc(x.der)+')</span>'}).join(' · ');
+  box.innerHTML='<div class="tuiles">'+tuile(l.length,'fiches au total')+tuile(cetteAnnee,'reçues en '+an)+tuile(corr,'à corriger','var(--warn)')+tuile(ret.length,'sites en retard','var(--danger)')+'</div>'
+   +'<div class="graphes"><div style="flex:2 1 300px"><div class="titre muted">Fiches reçues par mois (12 derniers mois)</div><div class="barres">'+barres+'</div></div><div style="flex:1 1 220px"><div class="titre muted">Par type</div>'+parType+'</div></div>'
+   +'<p style="margin:12px 0 0;font-size:14px"><strong>Sites en retard :</strong> '+(ret.length?lr+(ret.length>8?' · et '+(ret.length-8)+' autre(s), voir le suivi des envois':''):'aucun')+'</p>';
+ }catch(x){box.innerHTML='<p class="err">'+esc(errMsg(x))+'</p>'}}
 api.periodes=async function(){var m={};try{(await api.suivi()).forEach(function(x){m[x.uuid]=x})}catch(e){}PER=m};
 function hiddenKey(sid){return'suivi_masques_'+sid}
 function getHidden(sid){try{return JSON.parse(localStorage.getItem(hiddenKey(sid))||'[]')}catch(e){return[]}}
@@ -1008,10 +1059,8 @@ async function basculerMasque(sid,k){
   else T(await sb.from('suivi_masques').delete().eq('societe_id',sid).eq('cle',k))}
  if(masquer)a.push(k);else a.splice(i,1);
  if(DEMO||HIDLOCAL[sid])setHidden(sid,a)}
-function suiviRender(box,all,sid,rerender){
- box._sid=sid;
- if(!HID[sid]){box.innerHTML='<p class="muted">Chargement…</p>';chargerMasques(sid).then(function(){if(box._sid===sid)suiviRender(box,all,sid,rerender)});return}
- var d=new Date(),now=d.getFullYear()*12+d.getMonth(),hid=HID[sid],showHid=box._showHid||false;
+/* Sites et formats d'une société : utilisé par le suivi et par le tableau de bord. */
+function analyseSuivi(all,sid){
  var rowsM={};
  all.filter(function(r){return r.societe_id===sid}).forEach(function(r){
   var p=PAS[r.periodicite]?r.periodicite:'mensuel',k=r.type_fiche+'|'+r.site.toLowerCase()+(p==='mensuel'?'':'|'+p);
@@ -1025,6 +1074,12 @@ function suiviRender(box,all,sid,rerender){
   var l=chrono[o.type+'|'+o.site.toLowerCase()],m=c+PAS[o.per]-1,der=-1;
   l.forEach(function(x){if(x.d<=m&&x.d>der)der=x.d});
   return l.some(function(x){return x.d===der&&x.p===o.per})}
+ return{rowsM:rowsM,attendu:attendu}}
+function suiviRender(box,all,sid,rerender){
+ box._sid=sid;
+ if(!HID[sid]){box.innerHTML='<p class="muted">Chargement…</p>';chargerMasques(sid).then(function(){if(box._sid===sid)suiviRender(box,all,sid,rerender)});return}
+ var d=new Date(),now=d.getFullYear()*12+d.getMonth(),hid=HID[sid],showHid=box._showHid||false;
+ var an=analyseSuivi(all,sid),rowsM=an.rowsM,attendu=an.attendu;
  var keys=Object.keys(rowsM).sort(function(a,b){return typeName(rowsM[a].type).localeCompare(typeName(rowsM[b].type))||rowsM[a].site.localeCompare(rowsM[b].site)});
  var nHid=keys.filter(function(k){return hid.indexOf(k)>-1}).length;
  var vis=keys.filter(function(k){return showHid||hid.indexOf(k)===-1});
