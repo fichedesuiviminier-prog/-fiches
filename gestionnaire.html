@@ -548,12 +548,16 @@ function stPanel(f){
   box.innerHTML='<div class="row" style="align-items:center"><div class="fit"><strong>Statut de la fiche :</strong> '+stBadge(f.uuid)+dupBadge(f.uuid)+'</div>'
    +'<div class="fit"><button class="btn ghost sm" data-k="recue">Reçue</button></div><div class="fit"><button class="btn sm" data-k="verifiee">✔ Vérifiée</button></div><div class="fit"><button class="btn ghost sm" data-k="a_corriger">À corriger…</button></div></div>'
    +(k==='a_corriger'&&x.note?'<p style="margin:10px 0 0"><strong>Note :</strong> '+esc(x.note)+'</p>':'')
-   +'<div id="dpl" style="margin-top:10px"></div><div id="stn" style="margin-top:10px"></div><div id="stm" class="err"></div>';
+   +'<div id="dpl" style="margin-top:10px"></div><div id="chl" style="margin-top:10px"></div><div id="stn" style="margin-top:10px"></div><div id="stm" class="err"></div>';
   var peers=(DUPG[DUP[f.uuid]]||[]).filter(function(u){return u!==f.uuid});
   if(peers.length)api.fichesParUuid(peers).then(function(l){var el=$('#dpl');if(!el)return;
    el.innerHTML='<p style="margin:0 0 6px"><strong>Doublon possible :</strong> même type, même site et même période que '+(l.length>1?'ces fiches':'cette fiche')+' :</p>'
     +l.map(function(o){return'<button class="btn ghost sm" data-d="'+o.id+'" style="margin:0 8px 6px 0">N° '+esc(o.numero_fiche||'(sans numéro)')+' · '+esc(fdate(o.soumise_le))+'</button>'}).join('');
    el.querySelectorAll('[data-d]').forEach(function(b){b.onclick=function(){ficheView(b.dataset.d)}})}).catch(function(){});
+  if(CHEV[f.uuid])api.fichesParUuid(CHEV[f.uuid]).then(function(l){var el=$('#chl');if(!el)return;
+   el.innerHTML='<p style="margin:0 0 6px"><strong>Chevauchement possible :</strong> la période de '+(l.length>1?'ces fiches':'cette fiche')+' recouvre celle de la fiche ouverte :</p>'
+    +l.map(function(o){return'<button class="btn ghost sm" data-c="'+o.id+'" style="margin:0 8px 6px 0">N° '+esc(o.numero_fiche||'(sans numéro)')+' · '+esc(perOf(o.uuid))+'</button>'}).join('');
+   el.querySelectorAll('[data-c]').forEach(function(b){b.onclick=function(){ficheView(b.dataset.c)}})}).catch(function(){});
   async function save(st,note){try{await api.setStatut(f.uuid,st,note);draw()}catch(e){$('#stm').textContent=errMsg(e)}}
   box.querySelectorAll('[data-k]').forEach(function(b){b.onclick=function(){
    if(b.dataset.k==='a_corriger'){$('#stn').innerHTML='<label for="nt">Que faut-il corriger ? (note facultative)</label><input id="nt" maxlength="300" value="'+esc(x.note||'')+'"><div class="row" style="margin-top:8px"><div class="fit"><button class="btn sm" id="nok">Enregistrer</button></div><div class="fit"><button class="btn ghost sm" id="nno">Annuler</button></div></div>';
@@ -841,7 +845,16 @@ api.setStatut=async function(uuid,statut,note){
  if(DEMO){DB.stat=DB.stat||{};DB.stat[uuid]=row;STAT=DB.stat;return}
  T(await sb.from('fiches_statut').upsert(row,{onConflict:'fiche_uuid'}).select('fiche_uuid').single());STAT[uuid]=row};
 
-var DUP={},DUPG={};
+var DUP={},DUPG={},CHEV={};
+/* Chevauchement : même société, type et site, périodes qui se recouvrent sans être identiques. */
+function calculChev(){
+ var g={};CHEV={};
+ Object.keys(PER).forEach(function(u){var x=PER[u];if(!x.societe_id||!x.mois)return;
+  var p=PAS[x.periodicite]?x.periodicite:'mensuel',d=moisNum(x.mois);
+  var k=[x.societe_id,x.type_fiche,String(x.site||'').trim().toLowerCase()].join('|');
+  (g[k]=g[k]||[]).push({u:u,p:p,d:d,f:d+PAS[p]-1})});
+ Object.keys(g).forEach(function(k){g[k].forEach(function(a){g[k].forEach(function(b){
+  if(a.u!==b.u&&a.d<=b.f&&b.d<=a.f&&!(a.p===b.p&&a.d===b.d))(CHEV[a.u]=CHEV[a.u]||[]).push(b.u)})})})}
 api.doublons=async function(){
  var m={},g={};
  try{
@@ -851,8 +864,10 @@ api.doublons=async function(){
   else{var r=await sb.rpc('fiches_doublons');if(r.error)throw r.error;r.data.forEach(function(x){m[x.uuid]=x.groupe;(g[x.groupe]=g[x.groupe]||[]).push(x.uuid)})}
  }catch(e){m={};g={}}
  DUP=m;DUPG=g;
- await api.periodes()};
-function dupBadge(u){return DUP[u]?' <span class="badge sc" title="Même type, même site et même période qu\'une autre fiche">Doublon ?</span>':''}
+ await api.periodes();
+ calculChev()};
+function dupBadge(u){return(DUP[u]?' <span class="badge sc" title="Même type, même site et même période qu\'une autre fiche">Doublon ?</span>':'')
+ +(CHEV[u]?' <span class="badge sc" title="La période recouvre celle d\'une autre fiche du même site">Chevauchement ?</span>':'')}
 api.fichesParUuid=async function(uuids){
  if(DEMO)return DB.fiches.filter(function(r){return uuids.indexOf(r.uuid)>-1});
  return T(await sb.from('fiches').select('id,uuid,numero_fiche,soumise_le').in('uuid',uuids))};
@@ -879,17 +894,45 @@ api.periodes=async function(){var m={};try{(await api.suivi()).forEach(function(
 function hiddenKey(sid){return'suivi_masques_'+sid}
 function getHidden(sid){try{return JSON.parse(localStorage.getItem(hiddenKey(sid))||'[]')}catch(e){return[]}}
 function setHidden(sid,a){try{localStorage.setItem(hiddenKey(sid),JSON.stringify(a))}catch(e){}}
+/* Sites masqués : dans la base (table suivi_masques), sinon sur cet appareil. */
+var HID={},HIDLOCAL={};
+async function chargerMasques(sid){
+ var local=getHidden(sid);
+ if(DEMO){HID[sid]=local;return}
+ try{
+  var l=T(await sb.from('suivi_masques').select('cle').eq('societe_id',sid)).map(function(x){return x.cle});
+  var aEnvoyer=local.filter(function(k){return l.indexOf(k)===-1});
+  if(aEnvoyer.length)T(await sb.from('suivi_masques').upsert(aEnvoyer.map(function(k){return{societe_id:sid,cle:k}}),{onConflict:'societe_id,cle',ignoreDuplicates:true}));
+  setHidden(sid,[]);HIDLOCAL[sid]=false;HID[sid]=l.concat(aEnvoyer);
+ }catch(e){HIDLOCAL[sid]=true;HID[sid]=local}}
+async function basculerMasque(sid,k){
+ var a=HID[sid],i=a.indexOf(k),masquer=i===-1;
+ if(!DEMO&&!HIDLOCAL[sid]){
+  if(masquer)T(await sb.from('suivi_masques').upsert([{societe_id:sid,cle:k}],{onConflict:'societe_id,cle',ignoreDuplicates:true}));
+  else T(await sb.from('suivi_masques').delete().eq('societe_id',sid).eq('cle',k))}
+ if(masquer)a.push(k);else a.splice(i,1);
+ if(DEMO||HIDLOCAL[sid])setHidden(sid,a)}
 function suiviRender(box,all,sid,rerender){
- var d=new Date(),now=d.getFullYear()*12+d.getMonth(),hid=getHidden(sid),showHid=box._showHid||false;
+ box._sid=sid;
+ if(!HID[sid]){box.innerHTML='<p class="muted">Chargement…</p>';chargerMasques(sid).then(function(){if(box._sid===sid)suiviRender(box,all,sid,rerender)});return}
+ var d=new Date(),now=d.getFullYear()*12+d.getMonth(),hid=HID[sid],showHid=box._showHid||false;
  var rowsM={};
  all.filter(function(r){return r.societe_id===sid}).forEach(function(r){
   var p=PAS[r.periodicite]?r.periodicite:'mensuel',k=r.type_fiche+'|'+r.site.toLowerCase()+(p==='mensuel'?'':'|'+p);
   var o=rowsM[k]||(rowsM[k]={k:k,type:r.type_fiche,site:r.site,per:p,first:moisNum(r.mois),list:[]});
   o.first=Math.min(o.first,moisNum(r.mois));o.list.push(r)});
+ /* Format en vigueur : celui de la fiche la plus récente (par période) du même site et du même type. */
+ var chrono={};
+ all.filter(function(r){return r.societe_id===sid}).forEach(function(r){
+  var k=r.type_fiche+'|'+r.site.toLowerCase();(chrono[k]=chrono[k]||[]).push({d:moisNum(r.mois),p:PAS[r.periodicite]?r.periodicite:'mensuel'})});
+ function attendu(o,c){
+  var l=chrono[o.type+'|'+o.site.toLowerCase()],m=c+PAS[o.per]-1,der=-1;
+  l.forEach(function(x){if(x.d<=m&&x.d>der)der=x.d});
+  return l.some(function(x){return x.d===der&&x.p===o.per})}
  var keys=Object.keys(rowsM).sort(function(a,b){return typeName(rowsM[a].type).localeCompare(typeName(rowsM[b].type))||rowsM[a].site.localeCompare(rowsM[b].site)});
  var nHid=keys.filter(function(k){return hid.indexOf(k)>-1}).length;
  var vis=keys.filter(function(k){return showHid||hid.indexOf(k)===-1});
- var h='<p class="muted">Un site est attendu à chaque période (mois, trimestre ou année) dès sa première fiche reçue. « Manquante » signale une période terminée sans fiche ; la période en cours n\'est pas encore comptée comme manquante.</p>';
+ var h='<p class="muted">Un site est attendu à chaque période (mois, trimestre ou année) dès sa première fiche reçue. « Manquante » signale une période terminée sans fiche ; la période en cours n\'est pas encore comptée comme manquante. Si un site change de format, l\'ancien format n\'est plus attendu.</p>';
  if(!vis.length)h+='<p class="muted">Aucune fiche avec une période couverte pour cette société.</p>';
  /* un tableau par format ; les trimestres qui commencent à des mois différents sont séparés */
  [['mensuel','Fiches mensuelles',0],['trimestriel','Fiches trimestrielles',0],['trimestriel','Fiches trimestrielles',1],['trimestriel','Fiches trimestrielles',2],['annuel','Fiches annuelles',0]].forEach(function(g){
@@ -900,7 +943,7 @@ function suiviRender(box,all,sid,rerender){
   var enCours=debut(now),fin=enCours;
   ks.forEach(function(k){rowsM[k].list.forEach(function(r){fin=Math.max(fin,debut(moisNum(r.mois)))})});
   var cols=[];for(var i=(p==='annuel'?3:5);i>=0;i--)cols.push(fin-i*pas);
-  var prev=enCours-pas,act=ks.filter(function(k){return hid.indexOf(k)===-1&&debut(rowsM[k].first)<=prev});
+  var prev=enCours-pas,act=ks.filter(function(k){var o=rowsM[k];return hid.indexOf(k)===-1&&debut(o.first)<=prev&&(attendu(o,prev)||o.list.some(function(r){return debut(moisNum(r.mois))===prev}))});
   var ok=act.filter(function(k){return rowsM[k].list.some(function(r){return debut(moisNum(r.mois))===prev})}).length;
   h+='<h3 style="margin:18px 0 6px">'+g[1]+'</h3>';
   if(act.length)h+='<p><strong>'+perLbl(p,moisDe(prev))+' :</strong> '+ok+' site(s) sur '+act.length+' ont envoyé leur fiche'+(ok<act.length?' — '+(act.length-ok)+' manquante(s).':'.')+'</p>';
@@ -909,16 +952,17 @@ function suiviRender(box,all,sid,rerender){
    return'<tr'+(isH?' style="opacity:.55"':'')+'><td>'+esc(o.site||'(sans site)')+'</td><td><span class="badge">'+esc(typeName(o.type))+'</span></td>'
    +cols.map(function(c){var l=o.list.filter(function(r){return debut(moisNum(r.mois))===c});
     if(l.length)return'<td>'+l.map(function(r){return'<button class="btn ghost sm" data-f="'+r.id+'" style="margin:0 4px 4px 0" title="Ouvrir la fiche">'+stBadge(r.uuid)+'</button>'}).join('')+'</td>';
-    if(c<debut(o.first))return'<td class="muted">—</td>';
+    if(c<debut(o.first)||!attendu(o,c))return'<td class="muted">—</td>';
     if(c+pas>now)return'<td class="muted">à venir</td>';
     return'<td><span class="badge sc">Manquante</span></td>'}).join('')
    +'<td><button class="btn ghost sm" data-h="'+esc(k)+'">'+(isH?'Réafficher':'Masquer')+'</button></td></tr>'}).join('')+'</tbody></table></div>'});
  if(nHid)h+='<p style="margin-top:10px"><label class="chk"><input type="checkbox" id="sh"'+(showHid?' checked':'')+'> Afficher aussi les '+nHid+' site(s) masqué(s)</label></p>';
  box.innerHTML=h;
  box.querySelectorAll('[data-f]').forEach(function(b){b.onclick=function(){ficheView(b.dataset.f)}});
- box.querySelectorAll('[data-h]').forEach(function(b){b.onclick=function(){var a=getHidden(sid),k=b.dataset.h,i=a.indexOf(k);if(i>-1)a.splice(i,1);else a.push(k);setHidden(sid,a);suiviRender(box,all,sid,rerender)}});
+ box.querySelectorAll('[data-h]').forEach(function(b){b.onclick=function(){b.disabled=true;basculerMasque(sid,b.dataset.h).then(function(){suiviRender(box,all,sid,rerender)},function(x){b.disabled=false;alert(errMsg(x))})}});
  if($('#sh'))$('#sh').onchange=function(){box._showHid=this.checked;suiviRender(box,all,sid,rerender)}}
 async function suiviView(){
+ HID={};
  backFn=function(){suiviView()};
  app(bar(true)+'<p style="margin:20px 0 0"><button class="btn ghost sm" id="bk">← Retour à la liste</button></p><div class="card"><h2>Suivi des envois — '+esc(cur.nom)+'</h2><div id="sb"><p class="muted">Chargement…</p></div></div>');
  bindBar();$('#bk').onclick=function(){backFn=null;listView()};
@@ -927,6 +971,7 @@ async function suiviView(){
 
 async function adminView(tab,msg){
  if(tab)adminTab=tab;backFn=function(){adminView()};
+ HID={};
  app('<p class="muted" style="padding:40px 0">Chargement de l\'espace administrateur…</p>');
  try{ADM.soc=await api.adminSocietes();ADM.cpt=await api.adminComptes();ADM.fic=await api.adminFiches();ADM.corb=await api.adminCorbeille();
   var cachees={};ADM.soc.forEach(function(s){if(s.supprimee_le)cachees[s.id]=1});ADM.fic=ADM.fic.filter(function(r){return!cachees[r.societe_id]});await api.statuts();await api.doublons()}
