@@ -356,10 +356,12 @@ async function listView(){
  +filtresPeriode(filters,'ffm','fmo')+'<div><label for="fx">Site ou numéro</label><input id="fx" value="'+esc(filters.text)+'" placeholder="Rechercher"></div></div>'
  +'<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Date</th><th>Type</th><th>N° fiche</th><th>Site</th><th>Période</th><th>Statut</th><th></th></tr></thead><tbody id="tb"><tr><td colspan="7" class="muted">Chargement…</td></tr></tbody></table></div>'
  +'<div class="row" style="margin-top:12px;align-items:center"><div id="cnt" class="muted" style="font-size:14px"></div><div class="fit"><button class="btn ghost sm" id="more" hidden>Voir plus</button></div><div class="fit"><button class="btn sm" id="xl">Exporter la liste (Excel)</button></div></div></div>'
- +'<div class="card"><h2>Sauvegarde complète</h2><p class="muted">Télécharge dans un seul fichier ZIP toutes les fiches de cette société : les réponses (fichier JSON), la liste (CSV), les photos et fichiers joints, et un Excel rangé par fiche. À faire régulièrement : après 6 mois, les fiches ne sont plus chez Kobo.</p>'
+ +'<div class="card" id="msgc" hidden></div>'
+  +'<div class="card"><h2>Sauvegarde complète</h2><p class="muted">Télécharge dans un seul fichier ZIP toutes les fiches de cette société : les réponses (fichier JSON), la liste (CSV), les photos et fichiers joints, et un Excel rangé par fiche. À faire régulièrement : après 6 mois, les fiches ne sont plus chez Kobo.</p>'
  +'<label class="chk"><input type="checkbox" id="bkx" checked> Inclure un fichier Excel par fiche (plus long)</label>'
  +'<div class="row" style="align-items:center;margin-top:12px"><div class="fit"><button class="btn sm" id="bk2">⬇ Télécharger la sauvegarde complète</button></div></div><div id="bkm" style="margin-top:10px"></div></div>');
  bindBar();
+ messagesCarte();
  $('#sv').onclick=suiviView;
  $('#bk2').onclick=function(){sauvegarde($('#bkx').checked)};
  $('#wa').onclick=function(){whatsapp('Bonjour. Pour la fiche de suivi ('+cur.nom+'), ouvrez ce lien :\n'+lienSite(cur.code)+'\nCode : '+cur.code+'\nNe partagez pas ce message.')};
@@ -542,6 +544,28 @@ function gpsTab(f,st,data,box,flist){
  $('#gl').innerHTML='<p class="muted">Lecture du fichier GPX…</p>';
  return Promise.all(gpxFiles.map(function(x){return fetch(x.url).then(function(r){if(!r.ok)throw new Error(r.status);return r.text()}).then(function(t){var g=parseGpx(t,x.nom);if(!g)throw new Error('fichier illisible');gpxPts=gpxPts.concat(g.pts);gpxTr=gpxTr.concat(g.trs)}).catch(function(e){gpxErr.push('GPX « '+x.nom+' » non lu : '+e.message)})})).then(draw);
 }
+
+/* ---------- Messages par e-mail ---------- */
+async function messagesCarte(){
+ var box=$('#msgc');if(!box||!cur)return;var sid=cur.id,m={alerte:true,relance:true};
+ if(DEMO)m=DB.msg||m;
+ else{var r=await sb.from('messages_reglages').select('alerte,relance').eq('societe_id',sid).maybeSingle();
+  if(r.error)return;if(r.data)m=r.data}
+ if($('#msgc')!==box)return;
+ box.innerHTML='<h2>Messages par e-mail</h2><p class="muted">Ils arrivent à l’adresse de votre compte.</p>'
+  +'<label class="chk"><input type="checkbox" id="mal"'+(m.alerte?' checked':'')+'> Une alerte à chaque nouvelle fiche</label>'
+  +'<label class="chk"><input type="checkbox" id="mre"'+(m.relance?' checked':'')+'> Une relance le 10 janvier, avril, juillet et octobre si un site n’a rien envoyé depuis 3 mois (12 mois pour les fiches annuelles)</label>'
+  +'<div style="margin-top:10px"><button class="btn ghost sm" id="mte">Envoyer un e-mail d’essai</button></div><div id="mmsg" style="margin-top:8px" role="status"></div>';
+ box.hidden=false;
+ async function enregistrer(){
+  var v={societe_id:sid,alerte:$('#mal').checked,relance:$('#mre').checked};
+  try{if(DEMO)DB.msg=v;else T(await sb.from('messages_reglages').upsert(v,{onConflict:'societe_id'}));$('#mmsg').textContent='Choix enregistré.'}
+  catch(x){$('#mmsg').textContent=errMsg(x)}}
+ $('#mal').onchange=enregistrer;$('#mre').onchange=enregistrer;
+ $('#mte').onclick=async function(){this.disabled=true;
+  try{var ok=DEMO?true:T(await sb.rpc('tester_mail'));$('#mmsg').textContent=ok?'E-mail d’essai demandé : regardez votre boîte dans une minute (aussi les indésirables).':'La messagerie n’est pas encore configurée.'}
+  catch(x){$('#mmsg').textContent=errMsg(x)}
+  this.disabled=false}}
 
 /* ---------- Partage : lien, WhatsApp, QR code ---------- */
 function lienSite(code){return new URL('./',location.href.split('#')[0]).href+(code?'#c='+encodeURIComponent(code):'')}
