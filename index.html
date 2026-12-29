@@ -94,12 +94,13 @@ h2.sec{font-family:var(--font-display);font-size:14px;letter-spacing:.1em;text-t
 
 <section class="code" aria-labelledby="t-code">
   <h2 id="t-code">Code de la société</h2>
-  <p>Ce code vous a été remis par le responsable de votre société. Saisissez-le une seule fois, il sert pour les trois fiches.</p>
+  <p>Ce code vous a été remis par le responsable de votre société. Saisissez-le une seule fois : ce téléphone s’en souvient, et il sert pour les trois fiches.</p>
   <div class="field">
     <div>
       <label for="code" class="kicker" style="display:block;margin-bottom:6px">Votre code</label>
       <input id="code" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="24" placeholder="Exemple : AB12CD34">
       <div id="msg" class="msg" role="status" aria-live="polite"></div>
+      <button type="button" id="oublier" hidden style="background:none;border:0;padding:4px 0;font:inherit;font-size:14px;color:var(--muted);text-decoration:underline;cursor:pointer">Effacer le code de ce téléphone</button>
     </div>
     <div class="state" id="state" style="flex:0 1 auto"><b></b><span>Code non saisi</span></div>
   </div>
@@ -123,7 +124,14 @@ var FORMS=[
 ].map(function(f){var c=CF[f.key]||{};f.url=c.url||"";f.uid=c.uid||"";return f});
 var codeEl=document.getElementById('code'),msg=document.getElementById('msg'),state=document.getElementById('state'),cards=document.getElementById('cards');
 var VALID=/^[A-Za-z0-9_-]{4,24}$/;
-try{var saved=sessionStorage.getItem('code_societe');if(saved)codeEl.value=saved}catch(e){}
+var oubli=document.getElementById('oublier');
+/* Code gardé sur le téléphone ; un lien .../#c=CODE le remplit tout seul. */
+function lireLien(){
+  var m=/^#c=([A-Za-z0-9_-]{4,24})$/.exec(location.hash);if(!m)return false;
+  codeEl.value=m[1];
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+  return true}
+if(!lireLien()){try{var saved=localStorage.getItem('code_societe')||sessionStorage.getItem('code_societe');if(saved)codeEl.value=saved}catch(e){}}
 
 function esc(s){return s.replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 cards.innerHTML=FORMS.map(function(f,i){
@@ -139,10 +147,11 @@ function link(f,code){
 }
 function refresh(){
   var v=codeEl.value.trim(),ok=VALID.test(v);
-  try{sessionStorage.setItem('code_societe',v)}catch(e){}
+  try{if(ok)localStorage.setItem('code_societe',v);else if(!v){localStorage.removeItem('code_societe');sessionStorage.removeItem('code_societe')}}catch(e){}
+  oubli.hidden=!v;
   if(!v){msg.textContent='';msg.className='msg'}
   else if(!ok){msg.textContent='Entre 4 et 24 caractères : lettres, chiffres, tiret.';msg.className='msg err'}
-  else{msg.textContent='Code enregistré pour cette session.';msg.className='msg ok'}
+  else{msg.textContent='Code enregistré sur ce téléphone.';msg.className='msg ok'}
   state.className='state'+(ok?' on':'');state.lastChild.textContent=ok?'Prêt : choisissez une fiche':'Code non saisi';
   FORMS.forEach(function(f,i){
     var b=document.getElementById('b'+i);
@@ -155,6 +164,8 @@ cards.addEventListener('click',function(e){
   if(b&&b.getAttribute('aria-disabled')==='true'){e.preventDefault();msg.textContent='Saisissez d’abord votre code.';msg.className='msg err';codeEl.focus()}
 });
 codeEl.addEventListener('input',refresh);
+window.addEventListener('hashchange',function(){if(lireLien())refresh()});
+oubli.addEventListener('click',function(){codeEl.value='';refresh();codeEl.focus()});
 refresh();
 </script>
 

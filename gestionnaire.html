@@ -347,6 +347,7 @@ async function listView(){
  app(bar(true)+(fl?'<div class="card ok" role="status">'+esc(fl)+'</div>':'')
  +'<div class="card"><h2>Code de la société « '+esc(cur.nom)+' »</h2><p class="muted">Donnez ce code à vos enquêteurs : ils le saisissent sur la page d\'accueil avant de remplir une fiche.</p>'
  +'<div class="row" style="align-items:center"><div class="fit"><span class="code" id="cd">'+esc(cur.code)+'</span></div><div class="fit"><button class="btn ghost sm" id="cp">Copier</button></div>'
+   +'<div class="fit"><button class="btn sm" id="wa">Envoyer par WhatsApp</button></div><div class="fit"><button class="btn ghost sm" id="qr">QR code</button></div>'
  +'<div class="fit"><button class="btn ghost sm" id="nc">Changer le code</button></div><div class="fit"><button class="btn ghost sm" id="ds">Supprimer cette société</button></div></div><div id="cm" style="margin-top:10px"></div></div>'
  +'<div class="card"><h2>Suivi des envois</h2><p class="muted">Quels sites ont envoyé leur fiche (mensuelle, trimestrielle ou annuelle), et lesquels manquent.</p><button class="btn sm" id="sv">Ouvrir le suivi des envois</button></div>'
  +'<div class="card"><h2>Fiches reçues</h2><div class="row"><div><label for="ft">Type de fiche</label><select id="ft">'+opts+'</select></div>'
@@ -361,6 +362,8 @@ async function listView(){
  bindBar();
  $('#sv').onclick=suiviView;
  $('#bk2').onclick=function(){sauvegarde($('#bkx').checked)};
+ $('#wa').onclick=function(){whatsapp('Bonjour. Pour la fiche de suivi ('+cur.nom+'), ouvrez ce lien :\n'+lienSite(cur.code)+'\nCode : '+cur.code+'\nNe partagez pas ce message.')};
+ $('#qr').onclick=function(){montrerQR($('#cm'),cur)};
  $('#cp').onclick=async function(){try{await navigator.clipboard.writeText(cur.code);$('#cm').textContent='Code copié.'}catch(e){$('#cm').textContent='Sélectionnez le code et copiez-le.'}};
  $('#nc').onclick=function(){
   $('#cm').innerHTML='<div class="row" style="align-items:flex-start"><div><label for="nk">Nouveau code (6 à 24 caractères)</label><input id="nk" maxlength="24" value="'+genCode()+'" autocomplete="off" spellcheck="false"></div>'
@@ -540,6 +543,32 @@ function gpsTab(f,st,data,box,flist){
  return Promise.all(gpxFiles.map(function(x){return fetch(x.url).then(function(r){if(!r.ok)throw new Error(r.status);return r.text()}).then(function(t){var g=parseGpx(t,x.nom);if(!g)throw new Error('fichier illisible');gpxPts=gpxPts.concat(g.pts);gpxTr=gpxTr.concat(g.trs)}).catch(function(e){gpxErr.push('GPX « '+x.nom+' » non lu : '+e.message)})})).then(draw);
 }
 
+/* ---------- Partage : lien, WhatsApp, QR code ---------- */
+function lienSite(code){return new URL('./',location.href.split('#')[0]).href+(code?'#c='+encodeURIComponent(code):'')}
+function whatsapp(texte){window.open('https://wa.me/?text='+encodeURIComponent(texte),'_blank','noopener')}
+function loadQR(){return new Promise(function(res,rej){if(window.qrcode)return res();var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';s.onload=res;s.onerror=function(){s.remove();rej(new Error('QR code : vérifiez la connexion.'))};document.head.appendChild(s)})}
+/* Une affiche à imprimer : nom de la société, QR code, code écrit. */
+function afficheQR(soc){
+ var q=qrcode(0,'M');q.addData(lienSite(soc.code));q.make();
+ var n=q.getModuleCount(),px=Math.floor(520/(n+8)),cote=px*(n+8),W=640,c=document.createElement('canvas');
+ c.width=W;c.height=cote+230;var x=c.getContext('2d');
+ x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';x.textAlign='center';
+ x.font='bold 30px sans-serif';x.fillText(soc.nom,W/2,55,W-40);
+ x.font='22px sans-serif';x.fillText('Scannez pour remplir la fiche de suivi',W/2,95,W-40);
+ var o=(W-cote)/2+4*px;
+ for(var i=0;i<n;i++)for(var j=0;j<n;j++)if(q.isDark(i,j))x.fillRect(o+j*px,115+4*px+i*px,px,px);
+ x.font='bold 34px monospace';x.fillText('Code : '+soc.code,W/2,cote+160,W-40);
+ x.font='18px sans-serif';x.fillText('Réservé aux enquêteurs de la société',W/2,cote+200,W-40);
+ return c.toDataURL('image/png')}
+async function montrerQR(box,soc){
+ box.innerHTML='<p class="muted">Préparation du QR code…</p>';
+ try{await loadQR();var url=afficheQR(soc);
+  box.innerHTML='<p class="muted">Toute personne qui scanne ou photographie ce QR code obtient le code de la société. En cas de fuite, changez le code et imprimez une nouvelle affiche.</p>'
+   +'<img src="'+url+'" alt="QR code du site avec le code de la société" style="display:block;width:100%;max-width:320px;border:1px solid var(--line);border-radius:8px">'
+   +'<div class="row" style="margin-top:10px"><div class="fit"><a class="btn sm" style="text-decoration:none;display:inline-block" href="'+url+'" download="QR_code_societe.png">Télécharger l’image</a></div><div class="fit"><button class="btn ghost sm" id="qrx">Fermer</button></div></div>';
+  $('#qrx').onclick=function(){box.innerHTML=''}}
+ catch(e){box.innerHTML='<span class="err">'+esc(e.message)+'</span>'}}
+
 function stPanel(f){
  var box=$('#stc');if(!box)return;
  Promise.all([api.statuts(),api.doublons()]).then(function(){draw()},function(){draw()});
@@ -548,6 +577,7 @@ function stPanel(f){
   box.innerHTML='<div class="row" style="align-items:center"><div class="fit"><strong>Statut de la fiche :</strong> '+stBadge(f.uuid)+dupBadge(f.uuid)+'</div>'
    +'<div class="fit"><button class="btn ghost sm" data-k="recue">Reçue</button></div><div class="fit"><button class="btn sm" data-k="verifiee">✔ Vérifiée</button></div><div class="fit"><button class="btn ghost sm" data-k="a_corriger">À corriger…</button></div></div>'
    +(k==='a_corriger'&&x.note?'<p style="margin:10px 0 0"><strong>Note :</strong> '+esc(x.note)+'</p>':'')
+   +(k==='a_corriger'?'<p style="margin:10px 0 0"><button class="btn sm" id="wan">Envoyer la note par WhatsApp</button></p>':'')
    +'<div id="dpl" style="margin-top:10px"></div><div id="chl" style="margin-top:10px"></div><div id="stn" style="margin-top:10px"></div><div id="stm" class="err"></div>';
   var peers=(DUPG[DUP[f.uuid]]||[]).filter(function(u){return u!==f.uuid});
   if(peers.length)api.fichesParUuid(peers).then(function(l){var el=$('#dpl');if(!el)return;
@@ -558,6 +588,10 @@ function stPanel(f){
    el.innerHTML='<p style="margin:0 0 6px"><strong>Chevauchement possible :</strong> la période de '+(l.length>1?'ces fiches':'cette fiche')+' recouvre celle de la fiche ouverte :</p>'
     +l.map(function(o){return'<button class="btn ghost sm" data-c="'+o.id+'" style="margin:0 8px 6px 0">N° '+esc(o.numero_fiche||'(sans numéro)')+' · '+esc(perOf(o.uuid))+'</button>'}).join('');
    el.querySelectorAll('[data-c]').forEach(function(b){b.onclick=function(){ficheView(b.dataset.c)}})}).catch(function(){});
+  if($('#wan'))$('#wan').onclick=function(){
+   var p=perOf(f.uuid);
+   whatsapp('Bonjour. La fiche N° '+(f.numero_fiche||'(sans numéro)')+' ('+typeName(f.type_fiche)+(f.site?', '+f.site:'')+(p!=='—'?', période '+p:'')+') est à corriger.'
+    +(x.note?'\nÀ corriger : '+x.note:'')+'\nMerci d’envoyer une nouvelle fiche complète : '+lienSite())};
   async function save(st,note){try{await api.setStatut(f.uuid,st,note);draw()}catch(e){$('#stm').textContent=errMsg(e)}}
   box.querySelectorAll('[data-k]').forEach(function(b){b.onclick=function(){
    if(b.dataset.k==='a_corriger'){$('#stn').innerHTML='<label for="nt">Que faut-il corriger ? (note facultative)</label><input id="nt" maxlength="300" value="'+esc(x.note||'')+'"><div class="row" style="margin-top:8px"><div class="fit"><button class="btn sm" id="nok">Enregistrer</button></div><div class="fit"><button class="btn ghost sm" id="nno">Annuler</button></div></div>';
