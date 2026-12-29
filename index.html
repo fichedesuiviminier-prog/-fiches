@@ -145,10 +145,23 @@ function link(f,code){
   if(!f.uid) return f.url;                       // identifiant du projet pas encore renseigné : lien simple, sans code
   return f.url+'?d[/'+f.uid+'/code_societe]='+encodeURIComponent(code);
 }
+/* Après la saisie, affiche le nom de la société (s'il y a du réseau). */
+var minuterie,demande=0;
+function chercherNom(v){
+  clearTimeout(minuterie);var n=++demande,C=window.CONFIG||{};
+  if(!VALID.test(v)||!C.SUPABASE_URL)return;
+  minuterie=setTimeout(function(){
+    fetch(C.SUPABASE_URL+'/rest/v1/rpc/nom_societe',{method:'POST',headers:{apikey:C.SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_code:v})})
+     .then(function(r){if(!r.ok)throw 0;return r.json()})
+     .then(function(nom){if(n!==demande)return;
+       if(nom){msg.textContent='Société : '+nom+'. Code enregistré sur ce téléphone.';msg.className='msg ok'}
+       else{msg.textContent='Code inconnu : vérifiez-le auprès de votre gestionnaire.';msg.className='msg err'}})
+     .catch(function(){})},600)}
 function refresh(){
   var v=codeEl.value.trim(),ok=VALID.test(v);
   try{if(ok)localStorage.setItem('code_societe',v);else if(!v){localStorage.removeItem('code_societe');sessionStorage.removeItem('code_societe')}}catch(e){}
   oubli.hidden=!v;
+  chercherNom(v);
   if(!v){msg.textContent='';msg.className='msg'}
   else if(!ok){msg.textContent='Entre 4 et 24 caractères : lettres, chiffres, tiret.';msg.className='msg err'}
   else{msg.textContent='Code enregistré sur ce téléphone.';msg.className='msg ok'}

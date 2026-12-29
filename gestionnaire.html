@@ -158,6 +158,9 @@ function habiller(){
    if(h[i]&&!td.hasAttribute('data-l'))td.setAttribute('data-l',h[i]);
    if(td.querySelectorAll('button').length>1&&!td.querySelector('select'))td.classList.add('acts')})})})}
 new MutationObserver(habiller).observe(document.body,{childList:true,subtree:true});
+/* Référence fixe : ne change jamais, même si le numéro change. */
+function refFiche(id){return id==null?'':'REF-'+String(id).padStart(5,'0')}
+function celluleNum(r){return esc(r.numero_fiche||'—')+'<br><small class="muted" style="white-space:nowrap">'+refFiche(r.id)+'</small>'}
 function typeName(u){return S[u]?S[u].title:'Type inconnu'}
 var adminOn=false;
 /* Active ou coupe l'habillage administrateur (couleurs, icône, menu). */
@@ -367,9 +370,9 @@ function perMatch(u,fmt,mois){
  var x=PER[u];if(!x||!x.mois)return false;var p=x.periodicite||'mensuel';if(fmt&&p!==fmt)return false;
  if(mois){var d=moisNum(mois)-moisNum(x.mois);if(d<0||d>=PAS[p])return false}return true}
 function filtresPeriode(v,id1,id2){return'<div><label for="'+id1+'">Format</label><select id="'+id1+'"><option value="">Tous</option>'+[['mensuel','Mensuel'],['trimestriel','Trimestriel'],['annuel','Annuel']].map(function(o){return'<option value="'+o[0]+'"'+(v.fmt===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div><div><label for="'+id2+'">Mois couvert</label><input id="'+id2+'" type="month" value="'+esc(v.mois||'')+'"></div>'}
-function visibleRows(){var t=filters.text.toLowerCase();return rows.filter(function(r){return(!t||((r.site||'')+' '+(r.numero_fiche||'')).toLowerCase().indexOf(t)>-1)&&(!filters.stat||(filters.stat==='_dup'?!!DUP[r.uuid]:stOf(r)===filters.stat))&&perMatch(r.uuid,filters.fmt,filters.mois)})}
+function visibleRows(){var t=filters.text.toLowerCase();return rows.filter(function(r){return(!t||((r.site||'')+' '+(r.numero_fiche||'')+' '+refFiche(r.id)).toLowerCase().indexOf(t)>-1)&&(!filters.stat||(filters.stat==='_dup'?!!DUP[r.uuid]:stOf(r)===filters.stat))&&perMatch(r.uuid,filters.fmt,filters.mois)})}
 function tableRows(){var v=visibleRows();if(!v.length)return'<tr><td colspan="7" class="muted">Aucune fiche pour ces critères.</td></tr>';
- return v.map(function(r){return'<tr class="link" data-id="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+esc(r.numero_fiche||'—')+'</td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+perTag(r.uuid)+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><button class="btn ghost sm">Ouvrir</button></td></tr>'}).join('')}
+ return v.map(function(r){return'<tr class="link" data-id="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+celluleNum(r)+'</td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+perTag(r.uuid)+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><button class="btn ghost sm">Ouvrir</button></td></tr>'}).join('')}
 
 async function listView(){
  backFn=null;
@@ -384,7 +387,7 @@ async function listView(){
  +'<div class="card"><h2>Fiches reçues</h2><div class="row"><div><label for="ft">Type de fiche</label><select id="ft">'+opts+'</select></div>'
  +'<div><label for="ff">Du</label><input id="ff" type="date" value="'+filters.from+'"></div><div><label for="fu">Au</label><input id="fu" type="date" value="'+filters.to+'"></div>'
  +'<div><label for="fst">Statut</label><select id="fst"><option value="">Tous</option>'+Object.keys(ST_LABEL).map(function(k){return'<option value="'+k+'"'+(filters.stat===k?' selected':'')+'>'+ST_LABEL[k]+'</option>'}).join('')+'<option value="_dup"'+(filters.stat==='_dup'?' selected':'')+'>Doublons possibles</option></select></div>'
- +filtresPeriode(filters,'ffm','fmo')+'<div><label for="fx">Site ou numéro</label><input id="fx" value="'+esc(filters.text)+'" placeholder="Rechercher"></div></div>'
+ +filtresPeriode(filters,'ffm','fmo')+'<div><label for="fx">Site, numéro ou référence</label><input id="fx" value="'+esc(filters.text)+'" placeholder="Rechercher"></div></div>'
  +'<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Date</th><th>Type</th><th>N° fiche</th><th>Site</th><th>Période</th><th>Statut</th><th></th></tr></thead><tbody id="tb"><tr><td colspan="7" class="muted">Chargement…</td></tr></tbody></table></div>'
  +'<div class="row" style="margin-top:12px;align-items:center"><div id="cnt" class="muted" style="font-size:14px"></div><div class="fit"><button class="btn ghost sm" id="more" hidden>Voir plus</button></div><div class="fit"><button class="btn sm" id="xl">Exporter la liste (Excel)</button></div></div></div>'
  +'<div class="card" id="msgc" hidden></div>'
@@ -428,7 +431,7 @@ async function trashView(){
  h+='<div class="card"><h2>Sociétés supprimées</h2>'+(ts.length?'<div class="scroll"><table><thead><tr><th>Société</th><th>Code</th><th>Supprimée le</th><th>Reste</th><th></th></tr></thead><tbody>'
   +ts.map(function(s){return'<tr><td>'+esc(s.nom)+'</td><td>'+esc(s.code)+'</td><td class="nowrap">'+esc(fdate(s.supprimee_le))+'</td><td class="nowrap">'+daysLeft(s.supprimee_le)+' jour(s)</td><td><button class="btn ghost sm" data-rs="'+esc(s.id)+'">Restaurer</button></td></tr>'}).join('')+'</tbody></table></div>':'<p class="muted">Aucune société supprimée.</p>')+'</div>';
  h+='<div class="card"><h2>Fiches supprimées</h2>'+(tf.length?'<div class="scroll"><table><thead><tr><th>Supprimée le</th><th>Type</th><th>N° fiche</th><th>Société</th><th>Reste</th><th></th></tr></thead><tbody>'
-  +tf.map(function(r){var blocked=trashed[r.societe_id];return'<tr><td class="nowrap">'+esc(fdate(r.supprimee_le))+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+esc(r.numero_fiche||'—')+'</td><td>'+esc(names[r.societe_id]||'—')+'</td><td class="nowrap">'+daysLeft(r.supprimee_le)+' jour(s)</td><td>'+(blocked?'<span class="muted" style="font-size:13px">Restaurez d\'abord la société</span>':'<button class="btn ghost sm" data-rf="'+r.id+'">Restaurer</button>')+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="muted">Aucune fiche supprimée.</p>')+'</div><div id="tm" class="err"></div>';
+  +tf.map(function(r){var blocked=trashed[r.societe_id];return'<tr><td class="nowrap">'+esc(fdate(r.supprimee_le))+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+celluleNum(r)+'</td><td>'+esc(names[r.societe_id]||'—')+'</td><td class="nowrap">'+daysLeft(r.supprimee_le)+' jour(s)</td><td>'+(blocked?'<span class="muted" style="font-size:13px">Restaurez d\'abord la société</span>':'<button class="btn ghost sm" data-rf="'+r.id+'">Restaurer</button>')+'</td></tr>'}).join('')+'</tbody></table></div>':'<p class="muted">Aucune fiche supprimée.</p>')+'</div><div id="tm" class="err"></div>';
  app(h);$('#bk').onclick=backHome;
  document.querySelectorAll('[data-rs]').forEach(function(b){b.onclick=async function(){try{await api.updateSociete(b.dataset.rs,{supprimee_le:null});trashView()}catch(x){$('#tm').textContent=errMsg(x)}}});
  document.querySelectorAll('[data-rf]').forEach(function(b){b.onclick=async function(){try{await api.setFicheDeleted(b.dataset.rf,false);trashView()}catch(x){$('#tm').textContent=errMsg(x)}}})}
@@ -645,7 +648,7 @@ function stPanel(f){
    el.querySelectorAll('[data-c]').forEach(function(b){b.onclick=function(){ficheView(b.dataset.c)}})}).catch(function(){});
   if($('#wan'))$('#wan').onclick=function(){
    var p=perOf(f.uuid);
-   whatsapp('Bonjour. La fiche N° '+(f.numero_fiche||'(sans numéro)')+' ('+typeName(f.type_fiche)+(f.site?', '+f.site:'')+(p!=='—'?', période '+p:'')+') est à corriger.'
+   whatsapp('Bonjour. La fiche N° '+(f.numero_fiche||'(sans numéro)')+', '+refFiche(f.id)+' ('+typeName(f.type_fiche)+(f.site?', '+f.site:'')+(p!=='—'?', période '+p:'')+') est à corriger.'
     +(x.note?'\nÀ corriger : '+x.note:'')+'\nMerci d’envoyer une nouvelle fiche complète : '+lienSite())};
   async function save(st,note){try{await api.setStatut(f.uuid,st,note);draw()}catch(e){$('#stm').textContent=errMsg(e)}}
   box.querySelectorAll('[data-k]').forEach(function(b){b.onclick=function(){
@@ -666,7 +669,7 @@ async function ficheView(id){
  var cur2=0,showEmpty=false;
  var head='<p style="margin:20px 0 0"><button class="btn ghost sm" id="bk">← Retour à la liste</button></p>'
   +'<h1 class="big">Fiche '+(f.numero_fiche?'N° '+esc(f.numero_fiche):'(sans numéro)')+'</h1>'
-  +'<p class="muted" style="margin:0 0 16px">'+[esc(st.title),f.site?esc(f.site):'',cur?esc(cur.nom):'',dataPer(data)?'période : '+esc(dataPer(data)):'','soumise le '+esc(fdate(f.soumise_le))].filter(Boolean).join(' · ')+'</p>'
+  +'<p class="muted" style="margin:0 0 16px">'+['réf. '+refFiche(f.id),esc(st.title),f.site?esc(f.site):'',cur?esc(cur.nom):'',dataPer(data)?'période : '+esc(dataPer(data)):'','soumise le '+esc(fdate(f.soumise_le))].filter(Boolean).join(' · ')+'</p>'
   +'<div class="row" style="align-items:center"><div class="fit"><button class="btn" id="dl">⬇ Télécharger l\'Excel de cette fiche</button></div><div class="fit"><button class="btn ghost" id="rm">Supprimer la fiche</button></div></div><div id="rmc" style="margin-top:12px"></div>'
   +'<div class="card" id="stc" style="margin-top:12px"></div>'
   +'<label class="chk"><input type="checkbox" id="ve"> Afficher aussi les questions sans réponse</label>';
@@ -855,9 +858,9 @@ async function downloadWb(wb,name){
  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500)}
 async function exportList(list){
  var wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Fiches',{views:[{state:'frozen',ySplit:1}]});
- ws.columns=[{header:'Date',width:22},{header:'Type de fiche',width:34},{header:'N° fiche',width:20},{header:'Site',width:30},{header:'Période couverte',width:22}];
+ ws.columns=[{header:'Date',width:22},{header:'Type de fiche',width:34},{header:'N° fiche',width:20},{header:'Site',width:30},{header:'Période couverte',width:22},{header:'Référence',width:16}];
  ws.getRow(1).eachCell(function(c){c.fill=fillOf('1F3A8A');c.font={bold:true,color:{argb:'FFFFFFFF'}};c.border=borders()});
- list.forEach(function(r,i){var x=ws.addRow([fdate(r.soumise_le),typeName(r.type_fiche),r.numero_fiche||'',r.site||'',perOf(r.uuid)]);x.eachCell(function(c){c.fill=fillOf(i%2?'F8FAFC':'FFFFFF');c.border=borders()})});
+ list.forEach(function(r,i){var x=ws.addRow([fdate(r.soumise_le),typeName(r.type_fiche),r.numero_fiche||'',r.site||'',perOf(r.uuid),refFiche(r.id)]);x.eachCell(function(c){c.fill=fillOf(i%2?'F8FAFC':'FFFFFF');c.border=borders()})});
  await downloadWb(wb,'Liste_fiches_'+new Date().toISOString().slice(0,10)+'.xlsx')}
 
 /* ---------- Espace administrateur ---------- */
@@ -1080,7 +1083,7 @@ async function adminView(tab,msg){
  if(adminTab==='orph'){
   body='<div class="card"><h2>Fiches à rattacher</h2><p class="muted">Ces fiches ont été reçues avec un code société inconnu ou erroné : aucune société ne les voit. Ouvrez la fiche si besoin, puis choisissez la société à laquelle elle appartient.</p>'
    +(orph.length?'<div class="scroll"><table><thead><tr><th>Date</th><th>Type</th><th>N° fiche</th><th>Saisi par l\'enquêteur</th><th>Site</th><th>Action</th></tr></thead><tbody>'
-   +orph.map(function(r,i){return'<tr><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+esc(r.numero_fiche||'—')+'</td><td>'+esc(r.societe||'—')+'<br><span class="muted" style="font-size:13px">Code : '+esc(r.code_saisi||'—')+'</span></td><td>'+esc(r.site||'—')+'</td>'
+   +orph.map(function(r,i){return'<tr><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+celluleNum(r)+'</td><td>'+esc(r.societe||'—')+'<br><span class="muted" style="font-size:13px">Code : '+esc(r.code_saisi||'—')+'</span></td><td>'+esc(r.site||'—')+'</td>'
     +'<td><div style="display:flex;flex-direction:column;gap:6px;min-width:170px"><button class="btn ghost sm" data-o="'+r.id+'">Ouvrir la fiche</button><select data-s="'+i+'" aria-label="Société">'+socOpts('')+'</select><button class="btn sm" data-r="'+i+'">Rattacher</button><button class="btn ghost sm" style="color:var(--danger)" data-d="'+i+'">Supprimer</button></div></td></tr>'}).join('')+'</tbody></table></div>'
    :'<p class="muted">Aucune fiche à rattacher.</p>')+'<div id="amc"></div><div id="am2" class="err"></div></div>'}
  else if(adminTab==='soc'){
@@ -1106,12 +1109,12 @@ async function adminView(tab,msg){
  else{
   var opts='<option value="">Tous les types</option>'+Object.keys(S).map(function(u){return'<option value="'+u+'"'+(adminF.type===u?' selected':'')+'>'+esc(S[u].title)+'</option>'}).join('');
   var t=adminF.text.toLowerCase();
-  var list=ADM.fic.filter(function(r){return(!adminF.soc||(adminF.soc==='_none'?!r.societe_id:r.societe_id===adminF.soc))&&(!adminF.type||r.type_fiche===adminF.type)&&(!t||((r.site||'')+' '+(r.numero_fiche||'')+' '+(r.societe||'')).toLowerCase().indexOf(t)>-1)&&perMatch(r.uuid,adminF.fmt,adminF.mois)&&(!adminF.stat||stOf(r)===adminF.stat)});
+  var list=ADM.fic.filter(function(r){return(!adminF.soc||(adminF.soc==='_none'?!r.societe_id:r.societe_id===adminF.soc))&&(!adminF.type||r.type_fiche===adminF.type)&&(!t||((r.site||'')+' '+(r.numero_fiche||'')+' '+refFiche(r.id)+' '+(r.societe||'')).toLowerCase().indexOf(t)>-1)&&perMatch(r.uuid,adminF.fmt,adminF.mois)&&(!adminF.stat||stOf(r)===adminF.stat)});
   body='<div class="card"><h2>Toutes les fiches</h2><div class="row"><div><label for="fs">Société</label><select id="fs"><option value="">Toutes</option><option value="_none"'+(adminF.soc==='_none'?' selected':'')+'>Sans société (à rattacher)</option>'+socOpts(adminF.soc,'').replace('<option value="">Choisir une société…</option>','')+'</select></div>'
-   +'<div><label for="ft">Type de fiche</label><select id="ft">'+opts+'</select></div><div><label for="fx">Site ou numéro</label><input id="fx" value="'+esc(adminF.text)+'" placeholder="Rechercher"></div>'+filtresPeriode(adminF,'afm','amo')
+   +'<div><label for="ft">Type de fiche</label><select id="ft">'+opts+'</select></div><div><label for="fx">Site, numéro ou référence</label><input id="fx" value="'+esc(adminF.text)+'" placeholder="Rechercher"></div>'+filtresPeriode(adminF,'afm','amo')
    +'<div><label for="afs">Statut</label><select id="afs"><option value="">Tous</option>'+Object.keys(ST_LABEL).map(function(k){return'<option value="'+k+'"'+(adminF.stat===k?' selected':'')+'>'+ST_LABEL[k]+'</option>'}).join('')+'</select></div></div>'
    +'<div class="scroll" style="margin-top:12px"><table><thead><tr><th>Date</th><th>Société</th><th>Type</th><th>N° fiche</th><th>Site</th><th>Période</th><th>Statut</th><th></th></tr></thead><tbody>'
-   +(list.length?list.slice(0,300).map(function(r){return'<tr class="link" data-o="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td>'+esc(names[r.societe_id]||'— à rattacher —')+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+esc(r.numero_fiche||'—')+'</td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+perTag(r.uuid)+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><div style="display:flex;gap:6px"><button class="btn ghost sm">Ouvrir</button><button class="btn ghost sm" data-fa="corbeille" data-fi="'+r.id+'">Corbeille</button><button class="btn ghost sm" style="color:var(--danger)" data-fa="effacer" data-fi="'+r.id+'">Supprimer</button></div></td></tr>'}).join(''):'<tr><td colspan="8" class="muted">Aucune fiche pour ces critères.</td></tr>')
+   +(list.length?list.slice(0,300).map(function(r){return'<tr class="link" data-o="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td>'+esc(names[r.societe_id]||'— à rattacher —')+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+celluleNum(r)+'</td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+perTag(r.uuid)+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><div style="display:flex;gap:6px"><button class="btn ghost sm">Ouvrir</button><button class="btn ghost sm" data-fa="corbeille" data-fi="'+r.id+'">Corbeille</button><button class="btn ghost sm" style="color:var(--danger)" data-fa="effacer" data-fi="'+r.id+'">Supprimer</button></div></td></tr>'}).join(''):'<tr><td colspan="8" class="muted">Aucune fiche pour ces critères.</td></tr>')
    +'</tbody></table></div><div class="muted" style="font-size:14px;margin-top:8px">'+Math.min(list.length,300)+' fiche(s) affichée(s) sur '+list.length+(list.length>300?' (affinez la recherche)':'')+'</div><div style="margin-top:12px"><button class="btn sm" id="axl">⬇ Exporter la liste (Excel)</button></div><div id="axm" class="err"></div></div>'}
  app(h+body);
  document.querySelectorAll('[data-tile]').forEach(function(b){b.onclick=function(){if(b.dataset.tile==='all')adminF={soc:'',type:'',text:''};adminView(b.dataset.tile)}});
