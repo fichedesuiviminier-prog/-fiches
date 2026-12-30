@@ -96,6 +96,52 @@ def t9(p):
         largeur = p.evaluate('document.documentElement.scrollWidth')
         assert largeur <= 390, '%s déborde : %d px' % (adresse, largeur)
 
+@test("Aide et mode sombre sur les deux pages")
+def t10(p):
+    for adresse, bouton, theme in [('index.html', '#aide', '#theme'), ('gestionnaire.html#demo', '#hlp', '#thm')]:
+        p.goto(BASE + adresse)
+        p.click(bouton)
+        expect(p.locator('dialog[open]')).to_be_visible()
+        p.locator('dialog[open] button').click()
+        expect(p.locator('dialog[open]')).to_have_count(0)
+        avant = p.evaluate('getComputedStyle(document.body).backgroundColor')
+        p.click(theme)
+        assert p.evaluate('getComputedStyle(document.body).backgroundColor') != avant, 'le thème ne change pas'
+        p.click(theme)
+
+@test("Gestionnaire : imprimer une fiche")
+def t11(p):
+    p.add_init_script('window.print = () => { window.imprime = (window.imprime || 0) + 1 }')
+    manager(p)
+    p.locator('#tb tr.link').first.click()
+    p.click('#pdf')
+    p.wait_for_function('window.imprime === 1')
+    expect(p.locator('#impr h1')).to_have_count(1)
+
+@test("Gestionnaire : détail et export du tableau de bord")
+def t12(p):
+    manager(p)
+    p.click('#tbc summary')
+    p.locator('[data-tu=ret]').click()
+    expect(p.locator('#tbdet')).to_contain_text('Sites en retard')
+    p.select_option('#tba', '2026')
+    expect(p.locator('#tbd .col')).to_have_count(12)
+    expect(p.locator('#tbx')).to_be_visible()
+
+@test("Gestionnaire : historique d'un statut")
+def t13(p):
+    manager(p)
+    p.locator('#tb tr.link').first.click()
+    p.click('#stc [data-k=verifiee]')
+    expect(p.locator('#hst')).to_contain_text('Historique (1)')
+
+@test("Administration : tableau de bord de toutes les sociétés")
+def t14(p):
+    manager(p, '#demo-admin')
+    p.get_by_role('button', name='Tableau de bord').click()
+    expect(p.locator('#tbg .tuile')).to_have_count(4)
+    expect(p.locator('#tbg tbody tr')).to_have_count(2)
+
 def main():
     echecs = 0
     with sync_playwright() as pw:

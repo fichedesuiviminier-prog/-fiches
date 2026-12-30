@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Espace gestionnaire · Fiches d'enquête</title>
 <link rel="icon" type="image/svg+xml" id="fav" href="icone-gestionnaire.svg">
+<link rel="manifest" href="manifest-gestionnaire.webmanifest">
+<meta name="theme-color" content="#1f4e78">
+<script>try{var t=localStorage.getItem('theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}</script>
 <link rel="apple-touch-icon" href="icone-gestionnaire-180.png">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
 <style>
@@ -19,6 +22,10 @@
   --bg:#0f1822; --surface:#162230; --ink:#e6edf5; --muted:#9fb1c6; --line:#27394d;
   --accent:#7fb2e0; --accent-ink:#0a1b2b; --accent-soft:#1c3249; --warn:#e0a550; --danger:#ef8c8c;
   --s1:#7fb2e0; --s2:#4a7fb0; --s3:#2b4f73; --s4:#c9a35e; --s5:#8a6a3a; --okbg:#1d3a25; --okfg:#8fd5a1; --kobg:#4a2a1a; --kofg:#f0b48f; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1822; --surface:#162230; --ink:#e6edf5; --muted:#9fb1c6; --line:#27394d;
+  --accent:#7fb2e0; --accent-ink:#0a1b2b; --accent-soft:#1c3249; --warn:#e0a550; --danger:#ef8c8c;
+  --s1:#7fb2e0; --s2:#4a7fb0; --s3:#2b4f73; --s4:#c9a35e; --s5:#8a6a3a; --okbg:#1d3a25; --okfg:#8fd5a1; --kobg:#4a2a1a; --kofg:#f0b48f; color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--fb)}
 .strata{display:flex;height:10px}.strata i{display:block}
@@ -94,6 +101,7 @@ table.qt td.q{color:var(--muted);width:55%}
 /* ---------- Espace administrateur : couleurs bordeaux et menu latéral ---------- */
 :root.adm{--bg:#f8f4f4;--line:#e5d6d8;--accent:#7a2e3a;--accent-ink:#fff;--accent-soft:#f5e3e6;--muted:#6d5a5d}
 @media (prefers-color-scheme:dark){:root.adm:not([data-theme="light"]){--bg:#1a1012;--surface:#271a1d;--ink:#f3e9ea;--muted:#c0a8ac;--line:#46313a;--accent:#e59aa6;--accent-ink:#2b0d12;--accent-soft:#44232b}}
+:root.adm[data-theme="dark"]{--bg:#1a1012;--surface:#271a1d;--ink:#f3e9ea;--muted:#c0a8ac;--line:#46313a;--accent:#e59aa6;--accent-ink:#2b0d12;--accent-soft:#44232b}
 .adm .strata{display:none}
 .adm .wrap{max-width:none;padding:0}
 .shell{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
@@ -136,6 +144,20 @@ td.acts>div{display:flex!important;flex-direction:column!important;flex-wrap:now
   table.cards td[colspan]{justify-content:center;text-align:center}
   table.cards td.acts{display:block}
 }
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);max-width:560px;width:calc(100% - 32px);max-height:85vh;overflow:auto;padding:22px}
+dialog::backdrop{background:rgba(0,0,0,.5)}dialog li{margin-bottom:8px}
+button.tuile{background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}button.tuile:hover{background:var(--accent-soft)}
+.tbh{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between}.tbh select{width:auto}
+#veille{position:fixed;left:16px;right:16px;bottom:16px;max-width:520px;margin:auto;background:var(--kobg);color:var(--kofg);border:1px solid currentColor;border-radius:10px;padding:12px 16px;z-index:50;font-weight:600}
+#impr{display:none}
+@media(max-width:360px){#bk2{white-space:normal;max-width:100%}.row>.fit{min-width:0;flex:0 1 auto}}
+@media print{
+ :root,:root.adm{--bg:#fff!important;--surface:#fff!important;--ink:#111!important;--muted:#444!important;--line:#bbb!important;--accent:#1f4e78!important;--accent-soft:#e8eef5!important}
+ body.impression>*{display:none!important}
+ body.impression>#impr{display:block!important;padding:0;font-size:12px}
+ #impr h1{font-size:18px}#impr h2{font-size:15px;margin-top:18px;break-after:avoid}#impr tr,#impr figure,#impr .graphes{break-inside:avoid}
+ #impr .scroll{overflow:visible}#impr img{max-width:240px;max-height:200px}#impr *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 </style>
 </head>
 <body>
@@ -167,18 +189,22 @@ function habiller(){
 new MutationObserver(habiller).observe(document.body,{childList:true,subtree:true});
 /* Référence fixe : ne change jamais, même si le numéro change. */
 function refFiche(id){return id==null?'':'REF-'+String(id).padStart(5,'0')}
-function celluleNum(r){return esc(r.numero_fiche||'—')+'<br><small class="muted" style="white-space:nowrap">'+refFiche(r.id)+'</small>'}
+var VU={};
+function estNouvelle(r){var v=cur&&VU[cur.id];return!!v&&!adminOn&&Number(r.id)>v}
+function celluleNum(r){return(estNouvelle(r)?'<span class="badge sv">Nouveau</span> ':'')+esc(r.numero_fiche||'—')+'<br><small class="muted" style="white-space:nowrap">'+refFiche(r.id)+'</small>'}
 function typeName(u){return S[u]?S[u].title:'Type inconnu'}
 var adminOn=false;
 /* Active ou coupe l'habillage administrateur (couleurs, icône, menu). */
 function modeAdmin(on){adminOn=on;document.documentElement.classList.toggle('adm',on);document.title=(on?'Administration':'Espace gestionnaire')+' · Fiches d\'enquête';majIcone(on)}
 var SECTIONS=[['orph','À rattacher'],['all','Toutes les fiches'],['soc','Sociétés'],['cpt','Comptes'],['suivi','Suivi des envois'],['save','Sauvegardes'],['bin','Corbeille']];
+SECTIONS.splice(1,0,['tbg','Tableau de bord']);
 function compte(k){return k==='orph'?ADM.fic.filter(function(r){return!r.societe_id}).length:k==='all'?ADM.fic.length:k==='soc'?ADM.soc.length:k==='cpt'?ADM.cpt.length:k==='bin'?(ADM.corb||[]).length:null}
 function app(h){
  if(!adminOn){$('#app').innerHTML=h;return}
  $('#app').innerHTML='<div class="shell"><nav class="side" aria-label="Menu administrateur"><div class="brand">Administration</div><div class="who">'+esc(user&&user.email||'')+'</div>'
   +SECTIONS.map(function(t){var n=compte(t[0]);return'<button data-t="'+t[0]+'" class="'+(t[0]===adminTab?'on':'')+'"'+(t[0]===adminTab?' aria-current="page"':'')+'><span>'+t[1]+'</span>'+(n===null?'':'<b>'+n+'</b>')+'</button>'}).join('')
-  +'<button class="out" id="lo">'+(DEMO?'Démo':'Se déconnecter')+'</button></nav><main class="main">'+h+'</main></div>';
+  +'<button class="out" id="hlp">Aide</button><button id="thm" data-theme-btn style="justify-content:center">'+libelleTheme()+'</button><button id="lo" style="justify-content:center">'+(DEMO?'Démo':'Se déconnecter')+'</button></nav><main class="main">'+h+'</main></div>';
+ $('#hlp').onclick=aide;$('#thm').onclick=changerTheme;
  $('#app').querySelectorAll('.side [data-t]').forEach(function(b){b.onclick=function(){adminView(b.dataset.t)}});
  $('#lo').onclick=logout}
 
@@ -294,6 +320,43 @@ function collect(node,path,data,ch,acc){
 function section(sec,data,ch){var a=collect(sec,sec.name+'/',data,ch,{qa:[],tables:[]});return a}
 function secTitle(s){return s.label.replace(/^Étape 1.*/,'En-tête')}
 
+/* ---------- Thème, aide, impression ---------- */
+function sombre(){var t=document.documentElement.getAttribute('data-theme');return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
+function libelleTheme(){return sombre()?'Mode clair':'Mode sombre'}
+function changerTheme(){var t=sombre()?'light':'dark';document.documentElement.setAttribute('data-theme',t);try{localStorage.setItem('theme',t)}catch(e){}
+ document.querySelectorAll('[data-theme-btn]').forEach(function(b){b.textContent=libelleTheme()})}
+function aide(){
+ var l=adminOn?['<strong>À rattacher :</strong> fiches reçues avec un code inconnu. Choisissez la société puis « Rattacher ».','<strong>Tableau de bord :</strong> les chiffres de toutes les sociétés, exportables.','<strong>Corbeille :</strong> tout élément reste 30 jours avant effacement.','La suppression définitive est irréversible et n\'efface rien dans Kobo.']
+  :['<strong>Code :</strong> donnez-le à vos enquêteurs, par WhatsApp ou QR code. En cas de fuite, changez-le.','<strong>Tableau de bord :</strong> cliquez sur « à corriger » ou « sites en retard » pour voir le détail.','<strong>Fiches reçues :</strong> cliquez sur une ligne pour l\'ouvrir, l\'imprimer ou changer son statut. Les filtres portent sur les fiches affichées : utilisez « Voir plus » pour tout charger.','<strong>Suivi des envois :</strong> les périodes sans fiche sont marquées « Manquante ».','<strong>Sauvegarde :</strong> téléchargez-la régulièrement.'];
+ l.push('Par sécurité, la session se ferme après 30 minutes sans activité.');
+ var x=document.createElement('dialog');x.setAttribute('aria-label','Aide');x.innerHTML='<h2>Aide</h2><ul>'+l.map(function(t){return'<li>'+t+'</li>'}).join('')+'</ul><button class="btn">Fermer</button>';
+ document.body.appendChild(x);x.querySelector('button').onclick=function(){x.close()};x.onclose=function(){x.remove()};x.showModal()}
+function imprimer(titre,html){
+ var z=$('#impr');if(!z){z=document.createElement('div');z.id='impr';document.body.appendChild(z)}
+ z.innerHTML=html;document.body.classList.add('impression');
+ var avant=document.title;document.title=titre;
+ window.onafterprint=function(){document.body.classList.remove('impression');document.title=avant;z.innerHTML=''};
+ var att=[].map.call(z.querySelectorAll('img'),function(i){return i.complete?null:new Promise(function(ok){i.onload=i.onerror=ok})});
+ Promise.race([Promise.all(att),new Promise(function(ok){setTimeout(ok,6000)})]).then(function(){window.print()})}
+
+/* ---------- Déconnexion après 30 minutes sans activité ---------- */
+var VEILLE=30*60*1000;
+function dernierGeste(){try{return+localStorage.getItem('dernier_geste')||0}catch(e){return 0}}
+var memGeste=0;
+function geste(){var n=Date.now();if(n-memGeste<5000)return;memGeste=n;try{localStorage.setItem('dernier_geste',n)}catch(e){}var v=$('#veille');if(v)v.remove()}
+['pointerdown','keydown','wheel','touchstart','scroll','mousemove'].forEach(function(t){addEventListener(t,function(){if(user&&Date.now()-(dernierGeste()||Date.now())<VEILLE)geste()},{passive:true,capture:true})});
+function perime(){var t=dernierGeste();return!!t&&Date.now()-t>VEILLE}
+var finVeille=false;
+function fermerSession(){finVeille=true;try{localStorage.removeItem('dernier_geste')}catch(e){}var v=$('#veille');if(v)v.remove();document.querySelectorAll('dialog').forEach(function(x){x.remove()});if(!DEMO)sb.auth.signOut({scope:'local'})}
+function surveiller(){
+ if(DEMO||!user)return;
+ var b=$('#bk2');if(b&&b.disabled){geste();return}
+ if(perime()){fermerSession();return}
+ var t=dernierGeste();
+ if(t&&Date.now()-t>VEILLE-60000&&!$('#veille')){var v=document.createElement('div');v.id='veille';v.setAttribute('role','alert');v.textContent='Vous allez être déconnecté faute d’activité. Touchez l’écran ou appuyez sur une touche pour rester.';document.body.appendChild(v)}}
+setInterval(surveiller,15000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)surveiller()});
+
 /* ---------- Écrans ---------- */
 var EYE='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
 var EYEOFF='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
@@ -302,15 +365,16 @@ function logout(){if(!DEMO)sb.auth.signOut()}
 function bar(showSel){
  var left='<h1>Espace gestionnaire</h1>';
  if(showSel&&soc.length)left='<div class="fit"><label for="sc" class="sr">Société</label><select id="sc">'+soc.map(function(s){return'<option value="'+esc(s.id)+'"'+(cur&&s.id===cur.id?' selected':'')+'>'+esc(s.nom)+'</option>'}).join('')+'</select></div><div class="fit"><button class="btn ghost sm" id="ns">+ Nouvelle société</button></div>';
- return'<div class="top"><div class="row" style="align-items:center;flex:1 1 300px">'+left+'</div><div class="row" style="flex:0 0 auto;align-items:center">'+(isAdmin?'<div class="fit"><button class="btn ghost sm" id="ad">Espace admin</button></div>':'')+'<div class="fit"><button class="btn ghost sm" id="gc">Corbeille</button></div><div class="fit"><button class="btn ghost sm" id="ga">Mon compte</button></div><div class="fit"><button class="btn ghost sm" id="lo">'+(DEMO?'Démo':'Se déconnecter')+'</button></div></div></div>'}
+ return'<div class="top"><div class="row" style="align-items:center;flex:1 1 300px">'+left+'</div><div class="row" style="flex:0 1 auto;align-items:center">'+(isAdmin?'<div class="fit"><button class="btn ghost sm" id="ad">Espace admin</button></div>':'')+'<div class="fit"><button class="btn ghost sm" id="gc">Corbeille</button></div><div class="fit"><button class="btn ghost sm" id="ga">Mon compte</button></div><div class="fit"><button class="btn ghost sm" id="hlp">Aide</button></div><div class="fit"><button class="btn ghost sm" id="thm" data-theme-btn>'+libelleTheme()+'</button></div><div class="fit"><button class="btn ghost sm" id="lo">'+(DEMO?'Démo':'Se déconnecter')+'</button></div></div></div>'}
 function bindBar(){
  var e=$('#sc');if(e)e.onchange=function(){cur=soc.find(function(s){return s.id===e.value});try{localStorage.setItem('soc_cur',cur.id)}catch(x){}filters={type:'',from:'',to:'',text:'',stat:''};listView()};
  if($('#ns'))$('#ns').onclick=function(){newSocView(true)};
- if($('#ad'))$('#ad').onclick=function(){adminView('orph')};$('#gc').onclick=trashView;$('#ga').onclick=accountView;$('#lo').onclick=logout}
+ if($('#ad'))$('#ad').onclick=function(){adminView('orph')};$('#gc').onclick=trashView;$('#ga').onclick=accountView;$('#hlp').onclick=aide;$('#thm').onclick=changerTheme;$('#lo').onclick=logout}
 function pwField(id,auto){return'<div class="pw"><input id="'+id+'" type="password" minlength="8" autocomplete="'+auto+'" required><button type="button" class="eye" id="'+id+'e" aria-label="Afficher le mot de passe" aria-pressed="false">'+EYE+'</button></div>'}
 function bindEye(id){var i=$('#'+id),b=$('#'+id+'e');b.onclick=function(){var show=i.type==='password';i.type=show?'text':'password';b.innerHTML=show?EYEOFF:EYE;b.setAttribute('aria-pressed',show);b.setAttribute('aria-label',show?'Masquer le mot de passe':'Afficher le mot de passe')}}
 
 function authView(mode,msg){
+ if(finVeille&&!msg){msg={ok:true,t:'Vous avez été déconnecté après 30 minutes sans activité.'}}finVeille=false;
  app('<div style="max-width:440px;margin:40px auto"><div class="card"><h2>Espace gestionnaire</h2><p class="muted">Consultez les fiches d\'enquête de votre société.</p>'
  +'<div class="tabs"><button id="tIn" class="'+(mode==='in'?'on':'')+'">Connexion</button><button id="tUp" class="'+(mode==='up'?'on':'')+'">Créer un compte</button></div>'
  +'<form id="af"><label for="em">Adresse e-mail</label><input id="em" type="email" autocomplete="email" required>'
@@ -322,6 +386,7 @@ function authView(mode,msg){
  $('#tIn').onclick=function(){authView('in')};$('#tUp').onclick=function(){authView('up')};
  $('#af').onsubmit=async function(e){e.preventDefault();var em=$('#em').value.trim(),pw=$('#pw').value;$('#am').textContent='';
   try{
+   memGeste=0;geste();
    if(mode==='in'){var r=await sb.auth.signInWithPassword({email:em,password:pw});if(r.error)throw r.error;}
    else{var r=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});if(r.error)throw r.error;
      if(!r.data.session){authView('in',{ok:true,t:'Compte créé. Ouvrez le lien reçu par e-mail pour le confirmer, puis connectez-vous.'});}}
@@ -384,6 +449,7 @@ function tableRows(){var v=visibleRows();if(!v.length)return'<tr><td colspan="7"
 function tbOuvert(){try{return localStorage.getItem('tb_ouvert')==='1'}catch(e){return false}}
 async function listView(){
  backFn=null;
+ if(!(cur.id in VU)){try{VU[cur.id]=Number(localStorage.getItem('vu_'+cur.id))||0}catch(e){VU[cur.id]=0}}
  var opts='<option value="">Tous les types</option>'+Object.keys(S).map(function(u){return'<option value="'+u+'"'+(filters.type===u?' selected':'')+'>'+esc(S[u].title)+'</option>'}).join('');
  var fl=flash;flash='';
  app(bar(true)+(fl?'<div class="card ok" role="status">'+esc(fl)+'</div>':'')
@@ -391,6 +457,7 @@ async function listView(){
  +'<div class="row" style="align-items:center"><div class="fit"><span class="code" id="cd">'+esc(cur.code)+'</span></div><div class="fit"><button class="btn ghost sm" id="cp">Copier</button></div>'
    +'<div class="fit"><button class="btn sm" id="wa">Envoyer par WhatsApp</button></div><div class="fit"><button class="btn ghost sm" id="qr">QR code</button></div>'
  +'<div class="fit"><button class="btn ghost sm" id="nc">Changer le code</button></div><div class="fit"><button class="btn ghost sm" id="ds">Supprimer cette société</button></div></div><div id="cm" style="margin-top:10px"></div></div>'
+ +'<p id="neuf" class="ok" role="status" style="margin:0 0 8px"></p>'
  +'<details class="card" id="tbc"'+(tbOuvert()?' open':'')+'><summary>Tableau de bord<span class="muted" id="tbr"></span></summary><div id="tbd"><p class="muted">Chargement…</p></div></details>'
  +'<div class="card"><h2>Suivi des envois</h2><p class="muted">Quels sites ont envoyé leur fiche (mensuelle, trimestrielle ou annuelle), et lesquels manquent.</p><button class="btn sm" id="sv">Ouvrir le suivi des envois</button></div>'
  +'<div class="card"><h2>Fiches reçues</h2><div class="row"><div><label for="ft">Type de fiche</label><select id="ft">'+opts+'</select></div>'
@@ -647,7 +714,9 @@ function stPanel(f){
    +'<div class="fit"><button class="btn ghost sm" data-k="recue">Reçue</button></div><div class="fit"><button class="btn sm" data-k="verifiee">✔ Vérifiée</button></div><div class="fit"><button class="btn ghost sm" data-k="a_corriger">À corriger…</button></div></div>'
    +(k==='a_corriger'&&x.note?'<p style="margin:10px 0 0"><strong>Note :</strong> '+esc(x.note)+'</p>':'')
    +(k==='a_corriger'?'<p style="margin:10px 0 0"><button class="btn sm" id="wan">Envoyer la note par WhatsApp</button></p>':'')
-   +'<div id="dpl" style="margin-top:10px"></div><div id="chl" style="margin-top:10px"></div><div id="stn" style="margin-top:10px"></div><div id="stm" class="err"></div>';
+   +'<div id="dpl" style="margin-top:10px"></div><div id="chl" style="margin-top:10px"></div><div id="stn" style="margin-top:10px"></div><div id="stm" class="err"></div><div id="hst" style="margin-top:10px"></div>';
+  api.historique(f.uuid).then(function(l){var el=$('#hst');if(!el||!l.length)return;
+   el.innerHTML='<details><summary style="cursor:pointer;font-weight:600">Historique ('+l.length+')</summary><ul style="margin:8px 0 0;padding-left:18px;font-size:14px">'+l.map(function(h){return'<li>'+esc(fdate(h.le))+' — <strong>'+esc(ST_LABEL[h.statut]||h.statut)+'</strong> ('+(h.par_admin?'administrateur':'gestionnaire')+')'+(h.note?' : '+esc(h.note):'')+'</li>'}).join('')+'</ul></details>'}).catch(function(){});
   var peers=(DUPG[DUP[f.uuid]]||[]).filter(function(u){return u!==f.uuid});
   if(peers.length)api.fichesParUuid(peers).then(function(l){var el=$('#dpl');if(!el)return;
    el.innerHTML='<p style="margin:0 0 6px"><strong>Doublon possible :</strong> même type, même site et même période que '+(l.length>1?'ces fiches':'cette fiche')+' :</p>'
@@ -681,7 +750,7 @@ async function ficheView(id){
  var head='<p style="margin:20px 0 0"><button class="btn ghost sm" id="bk">← Retour à la liste</button></p>'
   +'<h1 class="big">Fiche '+(f.numero_fiche?'N° '+esc(f.numero_fiche):'(sans numéro)')+'</h1>'
   +'<p class="muted" style="margin:0 0 16px">'+['réf. '+refFiche(f.id),esc(st.title),f.site?esc(f.site):'',cur?esc(cur.nom):'',dataPer(data)?'période : '+esc(dataPer(data)):'','soumise le '+esc(fdate(f.soumise_le))].filter(Boolean).join(' · ')+'</p>'
-  +'<div class="row" style="align-items:center"><div class="fit"><button class="btn" id="dl">⬇ Télécharger l\'Excel de cette fiche</button></div><div class="fit"><button class="btn ghost" id="rm">Supprimer la fiche</button></div></div><div id="rmc" style="margin-top:12px"></div>'
+  +'<div class="row" style="align-items:center"><div class="fit"><button class="btn" id="dl">⬇ Télécharger l\'Excel de cette fiche</button></div><div class="fit"><button class="btn ghost" id="pdf">Imprimer / PDF</button></div><div class="fit"><button class="btn ghost" id="rm">Supprimer la fiche</button></div></div><div id="rmc" style="margin-top:12px"></div>'
   +'<div class="card" id="stc" style="margin-top:12px"></div>'
   +'<label class="chk"><input type="checkbox" id="ve"> Afficher aussi les questions sans réponse</label>';
  function body(){var x=secs[cur2];if(x.files)return'<h2 class="stitle">Photos et fichiers joints</h2>'+filesHtml(flist);if(x.gps)return'<h2 class="stitle">Carte des points GPS</h2><div id="gpsbox"></div>';var vb=visibleBlocks(x.blocks,showEmpty),h='<h2 class="stitle">'+esc(x.s.label)+'</h2>',run=[];
@@ -697,6 +766,14 @@ async function ficheView(id){
   $('#tb').querySelectorAll('button').forEach(function(b){b.onclick=function(){cur2=+b.dataset.i;paint();var on=$('#tb .on');if(on&&on.scrollIntoView)on.scrollIntoView({inline:'nearest',block:'nearest'})}})}
  app(head+'<div class="stabs" id="tb" role="tablist" aria-label="Sections de la fiche"></div><div id="bd"></div>');paint();
  $('#bk').onclick=goBack;
+ $('#pdf').onclick=function(){
+  var corps=secs.filter(function(x){return x.blocks}).map(function(x){var vb=visibleBlocks(x.blocks,false),h='',run=[];
+   function flush(){if(run.length){h+=qaTable(run);run=[]}}
+   vb.forEach(function(b){if(b.t==='qa')run.push(b);else{flush();h+='<h3>'+esc(b.label)+'</h3>'+(b.t==='band'?'':repTable(b))}});
+   flush();return h?'<h2>'+esc(x.s.label)+'</h2>'+h:''}).join('');
+  var s=STAT[f.uuid];
+  imprimer(safeName('Fiche_'+refFiche(f.id)),'<h1>'+esc(st.title)+' — Fiche '+(f.numero_fiche?'N° '+esc(f.numero_fiche):'(sans numéro)')+'</h1><p>'+['réf. '+refFiche(f.id),f.site?esc(f.site):'',cur&&!adminOn?esc(cur.nom):'',dataPer(data)?'période : '+esc(dataPer(data)):'','soumise le '+esc(fdate(f.soumise_le)),'statut : '+ST_LABEL[s?s.statut:'recue']].filter(Boolean).join(' · ')+'</p>'
+   +corps+(flist.length?'<h2>Photos et fichiers joints</h2>'+filesHtml(flist).replace(/loading="lazy"/g,''):''))};
  if(backFn&&$('#rm')){$('#rm').hidden=true;
   if(isAdmin){$('#rm').parentNode.insertAdjacentHTML('afterend','<div class="fit"><button class="btn ghost" id="ac">Mettre à la corbeille</button></div><div class="fit"><button class="btn ghost" id="ae" style="color:var(--danger)">Supprimer définitivement</button></div>');
    $('#ac').onclick=function(){actionFiche($('#rmc'),f,'corbeille')};$('#ae').onclick=function(){actionFiche($('#rmc'),f,'effacer')}}}
@@ -945,8 +1022,12 @@ api.statuts=async function(){
  STAT=m};
 api.setStatut=async function(uuid,statut,note){
  var row={fiche_uuid:uuid,statut:statut,note:note||null,modifie_le:new Date().toISOString()};
- if(DEMO){DB.stat=DB.stat||{};DB.stat[uuid]=row;STAT=DB.stat;return}
+ if(DEMO){DB.stat=DB.stat||{};DB.stat[uuid]=row;STAT=DB.stat;(DB.histo=DB.histo||[]).unshift({fiche_uuid:uuid,statut:statut,note:row.note,le:row.modifie_le,par_admin:adminOn});return}
  T(await sb.from('fiches_statut').upsert(row,{onConflict:'fiche_uuid'}).select('fiche_uuid').single());STAT[uuid]=row};
+
+api.historique=async function(uuid){
+ if(DEMO)return(DB.histo||[]).filter(function(h){return h.fiche_uuid===uuid});
+ return T(await sb.from('fiches_historique').select('statut,note,le,par_admin').eq('fiche_uuid',uuid).order('le',{ascending:false}).limit(50))};
 
 var DUP={},DUPG={},CHEV={};
 /* Chevauchement : même société, type et site, périodes qui se recouvrent sans être identiques. */
@@ -999,9 +1080,9 @@ api.suivi=async function(){
  for(;;){var l=T(await sb.rpc('suivi_fiches').range(from,from+step-1));out=out.concat(l);if(l.length<step)return out;from+=step}};
 /* ---------- Tableau de bord ---------- */
 api.resume=async function(){
- if(DEMO)return DB.fiches.filter(function(r){return r.societe_id===cur.id&&!r.supprimee_le}).map(function(r){return{uuid:r.uuid||('d'+r.id),type_fiche:r.type_fiche,soumise_le:r.soumise_le}});
+ if(DEMO)return DB.fiches.filter(function(r){return r.societe_id===cur.id&&!r.supprimee_le}).map(function(r){return{id:r.id,uuid:r.uuid||('d'+r.id),type_fiche:r.type_fiche,numero_fiche:r.numero_fiche,site:r.site,soumise_le:r.soumise_le}});
  var out=[],from=0,step=1000;
- for(;;){var l=T(await sb.from('fiches').select('uuid,type_fiche,soumise_le').eq('societe_id',cur.id).is('supprimee_le',null).order('id').range(from,from+step-1));out=out.concat(l);if(l.length<step)return out;from+=step}};
+ for(;;){var l=T(await sb.from('fiches').select('id,uuid,type_fiche,numero_fiche,site,soumise_le').eq('societe_id',cur.id).is('supprimee_le',null).order('id').range(from,from+step-1));out=out.concat(l);if(l.length<step)return out;from+=step}};
 /* Sites sans fiche pour la dernière période terminée (même règle que « Manquante » dans le suivi). */
 function retards(all,sid){
  var an=analyseSuivi(all,sid),d=new Date(),now=d.getFullYear()*12+d.getMonth(),hid=HID[sid]||[],out=[];
@@ -1014,28 +1095,96 @@ function retards(all,sid){
   var der=Math.max.apply(null,o.list.map(function(r){return moisNum(r.mois)}));
   out.push({site:o.site||'(sans site)',type:typeName(o.type),der:perLbl(p,moisDe(der))})});
  return out.sort(function(a,b){return a.site.localeCompare(b.site)})}
+var MOIS=['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'],TBAN='';
+/* Calcule les chiffres à partir des fiches ; an='' pour les 12 derniers mois. */
+function chiffres(l,an){
+ var d=new Date(),now=d.getFullYear()*12+d.getMonth(),debut=an?an*12:now-11;
+ var c={an:an,total:l.length,cetteAnnee:0,corr:[],mois:[],types:{},annees:{}};
+ for(var i=0;i<12;i++)c.mois.push({nom:MOIS[(debut+i)%12],an:Math.floor((debut+i)/12),n:0});
+ Object.keys(S).forEach(function(u){c.types[u]=0});
+ l.forEach(function(f){var x=new Date(f.soumise_le),y=x.getFullYear(),k=y*12+x.getMonth()-debut;
+  c.annees[y]=1;if(k>=0&&k<12)c.mois[k].n++;if(y===(an||d.getFullYear()))c.cetteAnnee++;
+  if(stOf(f)==='a_corriger')c.corr.push(f);if(!an||y===an)c.types[f.type_fiche]=(c.types[f.type_fiche]||0)+1});
+ c.anneeTuile=an||d.getFullYear();return c}
+function tuile(n,t,coul,cle){var x='<strong'+(coul&&n?' style="color:'+coul+'"':'')+'>'+n+'</strong><span class="muted">'+t+'</span>';
+ return cle?'<button type="button" class="tuile" data-tu="'+cle+'">'+x+'</button>':'<div class="tuile">'+x+'</div>'}
+function graphes(c){
+ var max=Math.max.apply(null,c.mois.map(function(m){return m.n}).concat(1));
+ var barres=c.mois.map(function(m){return'<div class="col" title="'+m.nom+' '+m.an+' : '+m.n+' fiche(s)"><span>'+(m.n||'')+'</span><i style="height:'+Math.round(m.n/max*70)+'px"></i><span>'+m.nom+'</span></div>'}).join('');
+ var mt=Math.max.apply(null,Object.keys(c.types).map(function(u){return c.types[u]}).concat(1));
+ var pt=Object.keys(c.types).map(function(u){return'<div class="ligne"><div><span>'+esc(typeName(u))+'</span><strong>'+c.types[u]+'</strong></div><i style="width:'+(c.types[u]/mt*100)+'%"></i></div>'}).join('');
+ return'<div class="graphes"><div style="flex:2 1 300px"><div class="titre muted">Fiches reçues par mois ('+(c.an||'12 derniers mois')+')</div><div class="barres">'+barres+'</div></div><div style="flex:1 1 220px"><div class="titre muted">Par type'+(c.an?' ('+c.an+')':'')+'</div>'+pt+'</div></div>'}
+function choixAnnee(c){var a=Object.keys(c.annees).map(Number).sort().reverse();
+ return'<label class="muted" style="margin:0">Graphique : <select id="tba"><option value="">12 derniers mois</option>'+a.map(function(y){return'<option value="'+y+'"'+(c.an===y?' selected':'')+'>'+y+'</option>'}).join('')+'</select></label>'}
+var boutonsExport='<div class="row"><div class="fit"><button class="btn ghost sm" id="tbx">Exporter en Excel</button></div><div class="fit"><button class="btn ghost sm" id="tbp">Imprimer / PDF</button></div></div>';
+function listeRetards(ret,max){
+ return ret.length?ret.slice(0,max).map(function(x){return esc(x.site)+' <span class="muted">('+esc(x.type)+', dernière : '+esc(x.der)+')</span>'}).join(' · ')+(ret.length>max?' · et '+(ret.length-max)+' autre(s)':''):'aucun'}
+/* Version imprimable et Excel : mêmes chiffres qu'à l'écran. */
+function sectionsResume(c,ret,societes){
+ var x=[{titre:'Chiffres',col:['Indicateur','Valeur'],lignes:[['Fiches au total',c.total],['Fiches reçues en '+c.anneeTuile,c.cetteAnnee],['Fiches à corriger',c.corr.length],['Sites en retard',ret.length]]}];
+ if(societes)x.push({titre:'Par société',col:['Société','Fiches','À corriger','Sites en retard'],lignes:societes});
+ x.push({titre:'Fiches reçues par mois',col:['Mois','Fiches'],lignes:c.mois.map(function(m){return[m.nom+' '+m.an,m.n]})});
+ x.push({titre:'Par type'+(c.an?' ('+c.an+')':''),col:['Type','Fiches'],lignes:Object.keys(c.types).map(function(u){return[typeName(u),c.types[u]]})});
+ x.push({titre:'Fiches à corriger',col:['Référence','N° fiche','Type','Site'],lignes:c.corr.map(function(f){return[refFiche(f.id),f.numero_fiche||'',typeName(f.type_fiche),f.site||'']})});
+ x.push({titre:'Sites en retard',col:(societes?['Société']:[]).concat(['Site','Type','Dernière période']),lignes:ret.map(function(r){return(societes?[r.soc]:[]).concat([r.site,r.type,r.der])})});
+ return x}
+function lierExport(nom,sections){
+ var jour=new Date().toLocaleDateString('fr-FR');
+ $('#tbp').onclick=function(){imprimer(safeName('Tableau_de_bord_'+nom),'<h1>Tableau de bord — '+esc(nom)+'</h1><p>Établi le '+jour+'</p>'+sections.map(function(s){return'<h2>'+esc(s.titre)+'</h2>'+(s.lignes.length?'<table class="qt" style="width:100%"><thead><tr>'+s.col.map(function(t){return'<th>'+esc(t)+'</th>'}).join('')+'</tr></thead><tbody>'+s.lignes.map(function(l){return'<tr>'+l.map(function(v){return'<td>'+esc(v)+'</td>'}).join('')+'</tr>'}).join('')+'</tbody></table>':'<p>Aucune.</p>')}).join(''))};
+ $('#tbx').onclick=async function(){try{
+  var wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Tableau de bord');
+  ws.columns=[{width:34},{width:22},{width:34},{width:30}];
+  ws.addRow(['Tableau de bord — '+nom]).font={bold:true,size:14};ws.addRow(['Établi le '+jour]);
+  sections.forEach(function(s){ws.addRow([]);ws.addRow([s.titre]).font={bold:true,size:12};
+   ws.addRow(s.col).eachCell(function(c){c.fill=fillOf('1F3A8A');c.font={bold:true,color:{argb:'FFFFFFFF'}};c.border=borders()});
+   s.lignes.forEach(function(l){ws.addRow(l).eachCell(function(c){c.border=borders()})})});
+  await downloadWb(wb,safeName('Tableau_de_bord_'+nom)+'.xlsx')}catch(x){alert('Export impossible : '+x.message)}}}
 async function tableauBord(){
  var box=$('#tbd');if(!box)return;var sid=cur.id;
  try{
   var r=await Promise.all([api.resume(),api.suivi(),api.statuts(),HID[sid]?null:chargerMasques(sid)]),l=r[0],ret=retards(r[1],sid);
   if($('#tbd')!==box||cur.id!==sid)return;
-  var d=new Date(),an=d.getFullYear(),now=an*12+d.getMonth(),noms=['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
-  var mois=[0,0,0,0,0,0,0,0,0,0,0,0],types={},corr=0,cetteAnnee=0;
-  Object.keys(S).forEach(function(u){types[u]=0});
-  l.forEach(function(f){var x=new Date(f.soumise_le),i=x.getFullYear()*12+x.getMonth()-(now-11);
-   if(i>=0&&i<12)mois[i]++;if(x.getFullYear()===an)cetteAnnee++;
-   if(stOf(f)==='a_corriger')corr++;types[f.type_fiche]=(types[f.type_fiche]||0)+1});
-  $('#tbr').textContent=' — '+l.length+' fiche(s) · '+corr+' à corriger · '+ret.length+' site(s) en retard';
-  var tuile=function(n,t,c){return'<div class="tuile"><strong'+(c&&n?' style="color:'+c+'"':'')+'>'+n+'</strong><span class="muted">'+t+'</span></div>'};
-  var max=Math.max.apply(null,mois.concat(1));
-  var barres=mois.map(function(n,i){var m=now-11+i,nom=noms[m%12],an2=Math.floor(m/12);
-   return'<div class="col" title="'+nom+' '+an2+' : '+n+' fiche(s)"><span>'+(n||'')+'</span><i style="height:'+Math.round(n/max*70)+'px"></i><span>'+nom+'</span></div>'}).join('');
-  var mt=Math.max.apply(null,Object.keys(types).map(function(u){return types[u]}).concat(1));
-  var parType=Object.keys(types).map(function(u){return'<div class="ligne"><div><span>'+esc(typeName(u))+'</span><strong>'+types[u]+'</strong></div><i style="width:'+(types[u]/mt*100)+'%"></i></div>'}).join('');
-  var lr=ret.slice(0,8).map(function(x){return esc(x.site)+' <span class="muted">('+esc(x.type)+', dernière : '+esc(x.der)+')</span>'}).join(' · ');
-  box.innerHTML='<div class="tuiles">'+tuile(l.length,'fiches au total')+tuile(cetteAnnee,'reçues en '+an)+tuile(corr,'à corriger','var(--warn)')+tuile(ret.length,'sites en retard','var(--danger)')+'</div>'
-   +'<div class="graphes"><div style="flex:2 1 300px"><div class="titre muted">Fiches reçues par mois (12 derniers mois)</div><div class="barres">'+barres+'</div></div><div style="flex:1 1 220px"><div class="titre muted">Par type</div>'+parType+'</div></div>'
-   +'<p style="margin:12px 0 0;font-size:14px"><strong>Sites en retard :</strong> '+(ret.length?lr+(ret.length>8?' · et '+(ret.length-8)+' autre(s), voir le suivi des envois':''):'aucun')+'</p>';
+  var vu=VU[sid],neuves=vu?l.filter(function(f){return Number(f.id)>vu}).length:0;
+  var dernier=l.reduce(function(a,f){return Math.max(a,Number(f.id)||0)},0);
+  if(dernier)try{localStorage.setItem('vu_'+sid,dernier)}catch(e){}
+  if($('#neuf'))$('#neuf').textContent=neuves?neuves+' nouvelle(s) fiche(s) depuis votre dernière visite.':'';
+  var dessiner=function(){
+   var c=chiffres(l,TBAN&&l.some(function(f){return new Date(f.soumise_le).getFullYear()===TBAN})?TBAN:'');
+   $('#tbr').textContent=' — '+l.length+' fiche(s) · '+c.corr.length+' à corriger · '+ret.length+' site(s) en retard';
+   box.innerHTML='<div class="tuiles">'+tuile(c.total,'fiches au total','','total')+tuile(c.cetteAnnee,'reçues en '+c.anneeTuile)+tuile(c.corr.length,'à corriger','var(--warn)','corr')+tuile(ret.length,'sites en retard','var(--danger)','ret')+'</div>'
+    +'<div id="tbdet" style="margin-bottom:12px;font-size:14px"></div>'
+    +'<div class="tbh">'+choixAnnee(c)+boutonsExport+'</div><div style="margin-top:12px">'+graphes(c)+'</div>'
+    +'<p style="margin:12px 0 0;font-size:14px"><strong>Sites en retard :</strong> '+listeRetards(ret,8)+'</p>';
+   $('#tba').onchange=function(){TBAN=this.value?+this.value:'';dessiner()};
+   box.querySelectorAll('[data-tu]').forEach(function(b){b.onclick=function(){
+    var z=$('#tbdet'),k=b.dataset.tu;
+    if(k==='total'){$('#tb').closest('.card').scrollIntoView();return}
+    if(z.dataset.k===k){z.dataset.k='';z.innerHTML='';return}z.dataset.k=k;
+    if(k==='corr')z.innerHTML=c.corr.length?'<strong>Fiches à corriger :</strong><br>'+c.corr.map(function(f){return'<button class="btn ghost sm" data-ouv="'+f.id+'" style="margin:6px 8px 0 0">'+refFiche(f.id)+' · '+esc(f.site||typeName(f.type_fiche))+'</button>'}).join(''):'Aucune fiche à corriger.';
+    else z.innerHTML=ret.length?'<strong>Sites en retard :</strong> '+listeRetards(ret,100)+'<br><button class="btn sm" id="tbs" style="margin-top:8px">Ouvrir le suivi des envois</button>':'Aucun site en retard.';
+    z.querySelectorAll('[data-ouv]').forEach(function(o){o.onclick=function(){ficheView(o.dataset.ouv)}});
+    if($('#tbs'))$('#tbs').onclick=suiviView}});
+   lierExport(cur.nom,sectionsResume(c,ret))};
+  dessiner();
+ }catch(x){box.innerHTML='<p class="err">'+esc(errMsg(x))+'</p>'}}
+async function tableauAdmin(){
+ var box=$('#tbg');if(!box)return;
+ try{
+  var all=await api.suivi(),socs=ADM.soc.filter(function(s){return!s.supprimee_le});
+  await Promise.all(socs.map(function(s){return HID[s.id]?null:chargerMasques(s.id)}));
+  if($('#tbg')!==box)return;
+  var ret=[],parSoc=socs.map(function(s){var r=retards(all,s.id);r.forEach(function(x){x.soc=s.nom;ret.push(x)});
+   var f=ADM.fic.filter(function(x){return x.societe_id===s.id});
+   return[s.nom,f.length,f.filter(function(x){return stOf(x)==='a_corriger'}).length,r.length]}).sort(function(a,b){return b[1]-a[1]});
+  var dessiner=function(){
+   var c=chiffres(ADM.fic,TBAN&&ADM.fic.some(function(f){return new Date(f.soumise_le).getFullYear()===TBAN})?TBAN:'');
+   box.innerHTML='<div class="tuiles">'+tuile(c.total,'fiches au total')+tuile(c.cetteAnnee,'reçues en '+c.anneeTuile)+tuile(c.corr.length,'à corriger','var(--warn)')+tuile(ret.length,'sites en retard','var(--danger)')+'</div>'
+    +'<div class="tbh">'+choixAnnee(c)+boutonsExport+'</div><div style="margin-top:12px">'+graphes(c)+'</div>'
+    +'<h3>Par société</h3><div class="scroll"><table><thead><tr><th>Société</th><th>Fiches</th><th>À corriger</th><th>Sites en retard</th></tr></thead><tbody>'
+    +(parSoc.length?parSoc.map(function(p){return'<tr>'+p.map(function(v){return'<td>'+esc(v)+'</td>'}).join('')+'</tr>'}).join(''):'<tr><td colspan="4" class="muted">Aucune société.</td></tr>')+'</tbody></table></div>';
+   $('#tba').onchange=function(){TBAN=this.value?+this.value:'';dessiner()};
+   lierExport('toutes les sociétés',sectionsResume(c,ret,parSoc))};
+  dessiner();
  }catch(x){box.innerHTML='<p class="err">'+esc(errMsg(x))+'</p>'}}
 api.periodes=async function(){var m={};try{(await api.suivi()).forEach(function(x){m[x.uuid]=x})}catch(e){}PER=m};
 function hiddenKey(sid){return'suivi_masques_'+sid}
@@ -1150,6 +1299,7 @@ async function adminView(tab,msg){
    +'<div class="scroll"><table><thead><tr><th>Compte (e-mail)</th><th>Sociétés</th><th>Fiches</th><th>Créé le</th><th>État</th><th>Action</th></tr></thead><tbody>'
    +(ADM.cpt.length?ADM.cpt.map(function(c,i){return'<tr><td>'+esc(c.email||'—')+'</td><td>'+esc(c.nb_societes)+'</td><td>'+esc(c.nb_fiches)+'</td><td class="nowrap">'+esc(fdate(c.cree_le))+'</td><td>'+(c.supprime_le?'<span class="badge">corbeille</span><br><span class="muted" style="font-size:13px">'+daysLeft(c.supprime_le)+' jour(s) restant(s)</span>':'Actif')+'</td><td>'+(c.supprime_le?'<div style="display:flex;flex-direction:column;gap:6px;min-width:190px"><button class="btn ghost sm" data-cr="'+i+'">Restaurer</button><button class="btn sm" style="background:var(--danger)" data-ce="'+i+'">Supprimer définitivement</button></div>':'<button class="btn ghost sm" data-ct="'+i+'">Mettre à la corbeille</button>')+'</td></tr>'}).join(''):'<tr><td colspan="6" class="muted">Aucun compte gestionnaire.</td></tr>')
    +'</tbody></table></div><div id="cpm"></div></div>'}
+ else if(adminTab==='tbg'){body='<div class="card" id="tbg"><p class="muted">Chargement…</p></div>'}
  else if(adminTab==='save'){
   body='<div class="card"><h2>Sauvegarde complète d\'une société</h2><p class="muted">Un fichier ZIP avec toutes les réponses, la liste, les photos et les fichiers joints.</p><label for="bks">Société</label><select id="bks">'+socOpts('')+'</select>'
    +'<label class="chk"><input type="checkbox" id="bkx" checked> Inclure un fichier Excel par fiche (plus long)</label><div style="margin-top:12px"><button class="btn sm" id="bk2">⬇ Télécharger la sauvegarde complète</button></div><div id="bkm" style="margin-top:10px"></div></div>'}
@@ -1172,6 +1322,8 @@ async function adminView(tab,msg){
    +(list.length?list.slice(0,300).map(function(r){return'<tr class="link" data-o="'+r.id+'" tabindex="0"><td class="nowrap">'+esc(fdate(r.soumise_le))+'</td><td>'+esc(names[r.societe_id]||'— à rattacher —')+'</td><td><span class="badge">'+esc(typeName(r.type_fiche))+'</span></td><td>'+celluleNum(r)+'</td><td>'+esc(r.site||'—')+'</td><td class="nowrap">'+perTag(r.uuid)+'</td><td>'+stBadge(r.uuid)+dupBadge(r.uuid)+'</td><td><div style="display:flex;gap:6px"><button class="btn ghost sm">Ouvrir</button><button class="btn ghost sm" data-fa="corbeille" data-fi="'+r.id+'">Corbeille</button><button class="btn ghost sm" style="color:var(--danger)" data-fa="effacer" data-fi="'+r.id+'">Supprimer</button></div></td></tr>'}).join(''):'<tr><td colspan="8" class="muted">Aucune fiche pour ces critères.</td></tr>')
    +'</tbody></table></div><div class="muted" style="font-size:14px;margin-top:8px">'+Math.min(list.length,300)+' fiche(s) affichée(s) sur '+list.length+(list.length>300?' (affinez la recherche)':'')+'</div><div style="margin-top:12px"><button class="btn sm" id="axl">⬇ Exporter la liste (Excel)</button></div><div id="axm" class="err"></div></div>'}
  app(h+body);
+ if(adminTab==='tbg'&&$('.tiles'))$('.tiles').remove();
+ tableauAdmin();
  document.querySelectorAll('[data-tile]').forEach(function(b){b.onclick=function(){if(b.dataset.tile==='all')adminF={soc:'',type:'',text:''};adminView(b.dataset.tile)}});
  if($('#axl'))$('#axl').onclick=function(){exportList(list).catch(function(x){$('#axm').textContent=x.message})};
  if($('#bk2'))$('#bk2').onclick=function(){var id=$('#bks').value;if(!id){$('#bkm').innerHTML='<p class="err">Choisissez d\'abord une société.</p>';return}cur=ADM.soc.filter(function(x){return x.id===id})[0];sauvegarde($('#bkx').checked)};
@@ -1223,6 +1375,12 @@ async function afterLogin(session){
  user=session.user;
  try{modeAdmin(false);isAdmin=await api.estAdmin();majIcone(isAdmin);var st=await api.statutCompte();if(st){restoreView(st.supprime_le);return}await loadSocietes()}
  catch(x){app('<div class="card err">'+esc(errMsg(x))+'</div>')}}
+/* Au chargement : une session laissée ouverte trop longtemps est fermée. */
+var parLien=/access_token=|[?&]code=|type=(signup|recovery|magiclink)/.test(location.hash+location.search);
+function ouvrirSession(s){
+ if(s&&!parLien&&perime()){user=s.user;fermerSession();return}
+ if(s){memGeste=0;geste()}
+ afterLogin(s)}
 /* structure.json est rangé par étiquette (pm, ex, re) ; on le range ici par UID Kobo, lu dans config.js (bloc FORMS). */
 var DEMO_UIDS={pm:'aiDFEjzPbb9XhQtxHMkEvp',ex:'anVthKYbRWT62fEKEv84C7',re:'ahm2fHGsKsTpU58MApoiB4'};
 async function chargerStructure(){
@@ -1240,11 +1398,11 @@ async function chargerStructure(){
   setTimeout(function(){ // différé : ne pas appeler la base à l'intérieur de l'écouteur
    if(ev==='PASSWORD_RECOVERY'){started=true;recovering=true;modeAdmin(false);recoveryView();return}
    if(recovering&&(ev==='INITIAL_SESSION'||ev==='SIGNED_IN')){started=true;if(s)recoveryView();else authView('in',{ok:false,t:'Lien expiré ou déjà utilisé. Demandez un nouveau lien.'});return}
-   if(ev==='INITIAL_SESSION'){started=true;afterLogin(s)}
+   if(ev==='INITIAL_SESSION'){started=true;ouvrirSession(s)}
    else if(ev==='SIGNED_IN'){started=true;if(!user||(s&&s.user.id!==user.id))afterLogin(s)}
    else if(ev==='SIGNED_OUT'){user=null;soc=[];cur=null;isAdmin=false;backFn=null;adminTab='orph';adminF={soc:'',type:'',text:''};modeAdmin(false);authView('in')}
   },0)});
- setTimeout(async function(){if(started)return;var r=await sb.auth.getSession();if(!started){started=true;afterLogin(r.data.session)}},1500);
+ setTimeout(async function(){if(started)return;var r=await sb.auth.getSession();if(!started){started=true;ouvrirSession(r.data.session)}},1500);
 })();
 </script>
 </body>

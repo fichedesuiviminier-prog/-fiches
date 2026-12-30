@@ -1,7 +1,7 @@
 /* Garde la page d'accueil sur le téléphone pour l'ouvrir sans réseau.
    Avec du réseau, la version en ligne est toujours prise en premier. */
-const CACHE = 'accueil-v1';
-const FICHIERS = ['./', 'index.html', 'config.js', 'icone-enqueteur.svg', 'icone-enqueteur-180.png'];
+const CACHE = 'accueil-v2';
+const FICHIERS = ['./', 'index.html', 'config.js', 'icone-enqueteur.svg', 'icone-enqueteur-180.png', 'manifest-enqueteur.webmanifest', 'icone-enqueteur-192.png', 'icone-enqueteur-512.png'];
 const RACINE = new URL('./', self.location).pathname;
 const ACCUEIL = FICHIERS.map(f => new URL(f, self.location).pathname);
 
